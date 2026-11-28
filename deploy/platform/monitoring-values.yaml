@@ -1,0 +1,37 @@
+# Valorile pentru chart-ul kube-prometheus-stack, pachetul de monitorizare:
+# Prometheus (strânge cifrele), Grafana (le desenează), node-exporter
+# (cifrele nodurilor), kube-state-metrics (starea obiectelor Kubernetes)
+# și Prometheus Operator (ține la zi lista de servicii citite).
+#
+# Aici stau doar valorile care diferă de cele implicite ale chart-ului.
+# Lista completă: helm show values kube-prometheus-stack \
+#   --repo https://prometheus-community.github.io/helm-charts
+#
+# Se instalează ca release-ul „monitoring", în namespace-ul „monitoring",
+# de către scripts/local-up.sh.
+
+# Alertmanager trimite alerte (e-mail, chat) când o regulă e încălcată.
+# Nu există niciun destinatar configurat, deci podul ar consuma resurse
+# fără să facă nimic.
+alertmanager:
+  enabled: false
+
+# Cele patru componente de mai jos sunt piese ale planului de control.
+# În k3s rulează toate în același proces, pe nodul server, nu ca poduri
+# separate; Prometheus nu le-ar găsi și le-ar raporta ca fiind căzute.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeEtcd:
+  enabled: false
+
+# Prometheus citește orice ServiceMonitor din cluster. Implicit le-ar
+# accepta doar pe cele cu eticheta „release: monitoring", adică pe cele
+# aduse de acest chart; atunci fiecare aplicație ar trebui să cunoască
+# numele sub care a fost instalată monitorizarea.
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false

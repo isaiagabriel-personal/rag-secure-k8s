@@ -24,6 +24,8 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # chart-ul la instalare).
 GATEWAY_API_VERSION=v1.7.0
 TRAEFIK_CHART_VERSION=43.0.0
+# Chart-ul kube-prometheus-stack: Prometheus, Grafana și ajutoarele lor.
+MONITORING_CHART_VERSION=94.2.0
 
 # Tag-ul imaginii api: SHA-ul unui commit pentru care pipeline-ul a publicat
 # imaginea în ghcr.io. Implicit, ultimul commit de pe main cunoscut local
@@ -72,7 +74,18 @@ helm --kube-context "$CONTEXT" upgrade --install traefik traefik \
   -f "$REPO/deploy/platform/traefik-values.yaml" \
   --wait --timeout 3m
 
-# --- 5. Aplicația ---
+# --- 5. Monitorizarea: Prometheus și Grafana ---
+# Se instalează înaintea aplicației: chart-ul aduce tipul ServiceMonitor,
+# pe care chart-ul aplicației îl folosește. Timpul de așteptare e mai lung
+# decât la Traefik, fiindcă se descarcă mai multe imagini.
+helm --kube-context "$CONTEXT" upgrade --install monitoring kube-prometheus-stack \
+  --repo https://prometheus-community.github.io/helm-charts \
+  --version "$MONITORING_CHART_VERSION" \
+  --namespace monitoring --create-namespace \
+  -f "$REPO/deploy/platform/monitoring-values.yaml" \
+  --wait --timeout 5m
+
+# --- 6. Aplicația ---
 helm --kube-context "$CONTEXT" upgrade --install rag "$REPO/deploy/helm/rag" \
   --namespace rag --create-namespace \
   --set "api.image.tag=${IMAGE_TAG}" \

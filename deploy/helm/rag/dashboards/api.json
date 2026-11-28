@@ -1,0 +1,79 @@
+{
+  "uid": "rag-api",
+  "title": "RAG / api",
+  "description": "Serviciul api: cererile HTTP primite și resursele consumate de fiecare pod. Încărcat în Grafana din ConfigMap-ul api-dashboard (templates/api-dashboard.yaml).",
+  "tags": ["rag"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "editable": false,
+  "refresh": "30s",
+  "time": { "from": "now-30m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "namespace",
+        "label": "namespace",
+        "description": "Namespace-ul în care e instalată aplicația. Lista conține namespace-urile din care Prometheus are metrica http_requests_total.",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": { "query": "label_values(http_requests_total{job=\"api\"}, namespace)", "refId": "namespace" },
+        "refresh": 2,
+        "includeAll": false,
+        "multi": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Cereri pe secundă, pe rută și stare",
+      "description": "Câte cereri HTTP primește serviciul, adunate pe toate podurile. Sursa: contorul http_requests_total, publicat de fiecare pod pe /metrics. Rutele care nu există în aplicație apar împreună, ca handler=none; codurile de răspuns sunt grupate pe familii (2xx, 4xx, 5xx).",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (handler, status) (rate(http_requests_total{namespace=\"$namespace\", job=\"api\"}[2m]))",
+          "legendFormat": "{{handler}} {{status}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "calcs": ["lastNotNull", "max"] } }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Procesor folosit, pe pod",
+      "description": "Nuclee de procesor folosite de containerul api din fiecare pod, media pe 5 minute. Sursa: kubelet-ul nodului, nu serviciul. De comparat cu cererea (50m) și limita (500m) din Deployment.",
+      "gridPos": { "x": 0, "y": 9, "w": 12, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"$namespace\", container=\"api\"}[5m]))",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "none", "decimals": 3, "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Memorie folosită, pe pod",
+      "description": "Memoria containerului api din fiecare pod (working set: valoarea după care nucleul decide oprirea la depășirea limitei). Sursa: kubelet-ul nodului. De comparat cu cererea (64Mi) și limita (256Mi) din Deployment.",
+      "gridPos": { "x": 12, "y": 9, "w": 12, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"$namespace\", container=\"api\"})",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    }
+  ]
+}

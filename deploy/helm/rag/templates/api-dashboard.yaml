@@ -1,0 +1,34 @@
+# ConfigMap cu dashboard-ul Grafana al serviciului api.
+#
+# Ce e: un ConfigMap ține un fișier de configurare ca obiect Kubernetes.
+# Aici fișierul e descrierea unui dashboard (dashboards/api.json): trei
+# grafice, cu cererile pe secundă, procesorul și memoria fiecărui pod.
+#
+# Cine îl citește: un container ajutător din podul Grafana urmărește
+# ConfigMap-urile cu eticheta grafana_dashboard: "1", din orice namespace,
+# și încarcă în Grafana fișierele din ele. Nu se configurează nimic în
+# Grafana de mână.
+#
+# De ce în chart-ul aplicației: dashboard-ul descrie metricile acestui
+# serviciu, deci se instalează și se schimbă odată cu el. Un dashboard
+# făcut din interfața Grafana ar exista doar în podul ei și s-ar pierde
+# la repornire.
+#
+# Fără Grafana în cluster, obiectul rămâne nefolosit și nu strică nimic.
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-dashboard
+  namespace: {{ .Release.Namespace }}
+  labels:
+    # Eticheta după care containerul ajutător din Grafana găsește ConfigMap-ul.
+    # Numele și valoarea sunt cele implicite ale chart-ului kube-prometheus-stack.
+    grafana_dashboard: "1"
+data:
+  # Numele cheii devine numele fișierului încărcat în Grafana.
+  # Conținutul e luat ca atare din dashboards/api.json, fără a fi tratat
+  # ca șablon: descrierea folosește ea însăși acolade duble, pentru
+  # numele liniilor din grafice.
+  api.json: |-
+    {{- .Files.Get "dashboards/api.json" | nindent 4 }}

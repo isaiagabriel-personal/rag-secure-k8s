@@ -1,0 +1,35 @@
+# ServiceMonitor pentru serviciul api.
+#
+# Ce e: o cerere către Prometheus, „citește periodic cifrele acestui
+# serviciu". Nu rulează nimic; e configurare citită de Prometheus Operator,
+# care ține la zi lista de adrese a lui Prometheus.
+#
+# De ce nu adresele podurilor: se schimbă la fiecare recreare. Aici se dă
+# doar eticheta Service-ului; podurile din spatele lui sunt aflate automat
+# și citite fiecare în parte.
+#
+# Tipul ServiceMonitor nu face parte din Kubernetes; e adăugat de chart-ul
+# kube-prometheus-stack, care trebuie instalat înaintea acestui chart.
+
+# Grupul de API al Prometheus Operator.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: api
+  # Același namespace cu Service-ul; implicit, ServiceMonitor-ul caută
+  # Service-uri doar în namespace-ul lui.
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Pe cine citește: Service-urile cu această etichetă.
+  selector:
+    matchLabels:
+      app: api
+  # Cum citește: lista de porturi și rute.
+  endpoints:
+      # Numele portului din Service, nu cifra.
+    - port: http
+      # Ruta pe care serviciul își publică cifrele.
+      path: /metrics
+      # La câte secunde e citit. Mai des înseamnă grafice mai fine și mai
+      # mult spațiu ocupat; 30 de secunde e valoarea obișnuită.
+      interval: 30s

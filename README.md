@@ -12,8 +12,8 @@ servicii AI externe.
 | Componentă | Stare |
 | --- | --- |
 | `services/api` | serviciu FastAPI cu rutele de infrastructură (`/healthz`, `/readyz`, `/metrics`), teste, imagine Docker |
-| `deploy/helm/rag` | chart Helm cu șabloanele pentru `api`: Deployment (probe, reguli de securitate, resurse), Service și regula de rutare (HTTPRoute) |
-| `deploy/platform` | setările componentelor de platformă instalate în cluster: Traefik, proxy-ul invers de la intrare |
+| `deploy/helm/rag` | chart Helm cu șabloanele pentru `api`: Deployment (probe, reguli de securitate, resurse), Service, regula de rutare (HTTPRoute), cererea de citire a metricilor (ServiceMonitor) și dashboard-ul Grafana (ConfigMap) |
+| `deploy/platform` | setările componentelor de platformă instalate în cluster: Traefik (proxy-ul invers de la intrare) și monitorizarea (Prometheus, Grafana) |
 | `deploy/local`, `scripts/local-up.sh` | descrierea clusterului local (k3d) și scriptul care îl construiește de la zero |
 | `.github/workflows/ci.yml` | pipeline: ruff și teste, gitleaks pe tot istoricul, scanare Trivy, apoi publicarea imaginii `api` în ghcr.io (`linux/amd64` și `linux/arm64`), cu SHA-ul commit-ului ca tag |
 | `.github/dependabot.yml` | Dependabot propune săptămânal actualizări pentru acțiunile GitHub, imaginile din Dockerfile, bibliotecile Python și verificările pre-commit |
@@ -36,7 +36,8 @@ deploy/
     Chart.yaml    descrierea chart-ului
     values.yaml   valorile implicite
     templates/    șabloanele manifestelor Kubernetes
-  platform/       valorile chart-urilor de platformă (Traefik)
+    dashboards/   descrierile dashboard-urilor Grafana (JSON)
+  platform/       valorile chart-urilor de platformă (Traefik, monitorizare)
   local/          descrierea clusterului local, pentru k3d
 scripts/          pornirea mediului local
 infra/terraform/  infrastructura din Azure
@@ -98,7 +99,12 @@ Scriptul poate fi rulat de oricâte ori; face doar ce lipsește. În ordine:
    doi agenți) sau îl pornește, dacă există;
 3. instalează tipurile de obiecte ale standardului Gateway API;
 4. instalează Traefik, cu valorile din `deploy/platform/traefik-values.yaml`;
-5. instalează aplicația (chart-ul `deploy/helm/rag`, release-ul `rag`).
+5. instalează monitorizarea (chart-ul `kube-prometheus-stack`, release-ul
+   `monitoring`), cu valorile din `deploy/platform/monitoring-values.yaml`;
+6. instalează aplicația (chart-ul `deploy/helm/rag`, release-ul `rag`).
+
+Monitorizarea vine înaintea aplicației: chart-ul ei aduce tipul de obiect
+`ServiceMonitor`, pe care chart-ul aplicației îl folosește.
 
 Imaginea `api` e descărcată din ghcr.io; tag-ul e SHA-ul ultimului commit de pe
 `main` cunoscut local. Altă versiune: `IMAGE_TAG=<sha> scripts/local-up.sh`.
@@ -144,7 +150,37 @@ helm history rag -n rag                    # reviziile instalării
 helm rollback rag <revizie> -n rag         # revine la o revizie anterioară
 ```
 
-Pentru depanare, un tunel temporar de pe laptop direct până la Service, ocolind Traefik:
+### Metrici
+
+Fiecare pod `api` își publică cifrele pe `/metrics`. Prometheus le citește din
+30 în 30 de secunde, pe baza obiectului `ServiceMonitor` din chart. Paginile
+Prometheus și Grafana nu sunt publicate prin Traefik; se ajunge la ele printr-un
+tunel temporar:
+
+```
+kubectl port-forward service/monitoring-kube-prometheus-prometheus 9090:9090 -n monitoring
+```
+
+| Adresă | Ce arată |
+| --- | --- |
+| `http://127.0.0.1:9090/targets` | de la cine citește Prometheus și dacă reușește |
+| `http://127.0.0.1:9090/query` | interogări, de exemplu `rate(http_requests_total{namespace="rag"}[2m])` |
+
+Grafana, cu utilizatorul `admin` și parola generată la instalare:
+
+```
+kubectl get secret monitoring-grafana -n monitoring -o jsonpath="{.data.admin-password}" | base64 -d ; echo
+kubectl port-forward service/monitoring-grafana 3000:80 -n monitoring
+```
+
+La `http://127.0.0.1:3000`, dashboard-ul serviciului se numește „RAG / api":
+cereri pe secundă pe rută și stare, procesor și memorie pe pod. E descris în
+`deploy/helm/rag/dashboards/api.json` și încărcat automat în Grafana, dintr-un
+ConfigMap al chart-ului.
+
+### Depanare
+
+Un tunel temporar de pe laptop direct până la Service, ocolind Traefik:
 
 ```
 kubectl port-forward service/api 8000:8000 -n rag

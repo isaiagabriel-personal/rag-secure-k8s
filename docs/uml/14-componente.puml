@@ -6,16 +6,23 @@ skinparam componentStyle rectangle
 
 actor "Utilizator" as U
 
-package "Cluster Kubernetes (namespace rag)" {
-  [Traefik\n(Gateway API, TLS,\ncert-manager)] as ING
-  [web\nReact, servit de nginx] as WEB
-  [api\nFastAPI\n+ InjectionGuard + OutputFilter] as API
-  [worker-ocr\npymupdf, ocrmypdf,\nHiddenTextDetector] as OCR
-  [worker-index\nbge-m3] as IDX
-  [llm\nOllama / vLLM\n(node pool GPU)] as LLM
+package "Cluster Kubernetes" {
+  package "namespace traefik" {
+    [Traefik\n(Gateway API, TLS,\ncert-manager)] as ING
+  }
+  package "namespace rag" {
+    [web\nReact, servit de nginx] as WEB
+    [api\nFastAPI\n+ InjectionGuard + OutputFilter] as API
+    [worker-ocr\npymupdf, ocrmypdf,\nHiddenTextDetector] as OCR
+    [worker-index\nbge-m3] as IDX
+    [llm\nOllama / vLLM\n(node pool GPU)] as LLM
+    [Secrets Store CSI\n(Key Vault)] as CSI
+  }
+  package "namespace monitoring" {
+    [Prometheus + Grafana\n(kube-prometheus-stack)] as MON
+    [Prometheus Operator] as OP
+  }
   [KEDA] as KEDA
-  [Prometheus + Grafana] as MON
-  [Secrets Store CSI\n(Key Vault)] as CSI
 }
 
 package "Servicii gestionate (Azure)" {
@@ -48,6 +55,7 @@ KEDA ..> OCR : scalează 0–10
 KEDA ..> IDX : scalează 0–10
 CSI --> KV : citește secretele
 CSI ..> API : montează secretele
+OP ..> MON : lista de ținte,\ndin obiectele ServiceMonitor
 MON ..> API : /metrics
 MON ..> OCR : /metrics
 MON ..> IDX : /metrics

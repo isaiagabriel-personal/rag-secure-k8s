@@ -14,10 +14,12 @@ cloud "Microsoft Azure (West Europe)" as AZ {
     node "pod worker-ocr ×0–10" as POCR
     node "pod worker-index ×0–10" as PIDX
     node "pod Traefik" as PING
-    node "pod kube-prometheus-stack" as PMON
+    node "namespace monitoring:\npoduri Prometheus, Grafana,\nPrometheus Operator, kube-state-metrics" as PMON
+    node "pod node-exporter\n(câte unul pe fiecare nod)" as PNE1
   }
   node "AKS – node pool llm\n0–1 × NC4as_T4_v3 (GPU T4, spot)" as NP2 {
     node "pod llm (vLLM)\nvolum persistent cu modelul" as PLLM
+    node "pod node-exporter" as PNE2
   }
   node "Load balancer + IP public" as LB
   database "PostgreSQL Flexible Server B1ms\n(acces doar din rețeaua clusterului)" as PG
@@ -61,4 +63,7 @@ GHA ..> NP1 : helm upgrade (OIDC)
 REG ..> NP1 : pull imagini (digest, amd64)
 REG ..> PL : pull imagini (arm64)
 PL ..> OLL : LLM_URL
+PMON ..> PAPI : /metrics
+PMON ..> PNE1 : /metrics
+PMON ..> PNE2 : /metrics
 @enduml

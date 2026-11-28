@@ -18,6 +18,10 @@ metadata:
   name: api
   # Namespace-ul în care e instalat chart-ul (cel dat cu -n la helm install).
   namespace: {{ .Release.Namespace }}
+  # Eticheta Service-ului însuși. După ea îl găsește ServiceMonitor-ul.
+  # E alt lucru decât „selector" de mai jos, care spune ce poduri caută Service-ul.
+  labels:
+    app: api
 spec:
   # ClusterIP: accesibil doar din interiorul clusterului, nu din afară.
   type: ClusterIP
@@ -25,9 +29,11 @@ spec:
   selector:
     app: api
   ports:
+    # Numele portului. ServiceMonitor-ul se referă la port prin nume, nu prin cifră.
+    - name: http
       # Portul Service-ului, pe care îl folosesc clienții (http://api:8000).
       # Se alege independent de portul podului; aici au aceeași valoare
       # doar ca să existe un singur număr de urmărit.
-    - port: 8000
+      port: 8000
       # Portul din pod către care e trimisă cererea: cel pe care ascultă uvicorn.
       targetPort: 8000
