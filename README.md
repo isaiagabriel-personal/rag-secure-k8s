@@ -12,12 +12,13 @@ servicii AI externe.
 | Componentă | Stare |
 | --- | --- |
 | `services/api` | serviciu FastAPI cu rutele de infrastructură (`/healthz`, `/readyz`, `/metrics`), teste, imagine Docker |
+| `services/worker` | schelet al serviciului de procesare în fundal: buclă de lucru fără sarcini reale, rutele de infrastructură (`/healthz`, `/metrics`) pe portul 9000, teste, imagine Docker; nu e încă instalat în cluster |
 | `deploy/helm/rag` | chart Helm cu șabloanele pentru `api`: Deployment (probe, reguli de securitate, resurse), Service, regula de rutare (HTTPRoute), cererea de citire a metricilor (ServiceMonitor) și dashboard-ul Grafana (ConfigMap) |
 | `deploy/platform` | setările componentelor de platformă instalate în cluster: Traefik (proxy-ul invers de la intrare) și monitorizarea (Prometheus, Grafana) |
 | `deploy/local`, `scripts/local-up.sh` | descrierea clusterului local (k3d) și scriptul care îl construiește de la zero |
-| `.github/workflows/ci.yml` | pipeline: ruff și teste, gitleaks pe tot istoricul, scanare Trivy, apoi publicarea imaginii `api` în ghcr.io (`linux/amd64` și `linux/arm64`), cu SHA-ul commit-ului ca tag |
+| `.github/workflows/ci.yml` | pipeline: ruff și teste pentru fiecare serviciu, gitleaks pe tot istoricul, scanare Trivy, apoi publicarea imaginilor `rag-api` și `rag-worker` în ghcr.io (`linux/amd64` și `linux/arm64`), cu SHA-ul commit-ului ca tag |
 | `.github/dependabot.yml` | Dependabot propune săptămânal actualizări pentru acțiunile GitHub, imaginile din Dockerfile, bibliotecile Python și verificările pre-commit |
-| `services/worker`, `services/web` | neimplementate |
+| `services/web` | neimplementat |
 | `infra/terraform` | neimplementat |
 | `docs/uml` | diagramele UML ale sistemului (PlantUML) |
 
@@ -29,7 +30,7 @@ services/
     app/          codul aplicației
     tests/        testele serviciului
     Dockerfile    imaginea, construită în două etape
-  worker/         procesarea documentelor în fundal
+  worker/         procesarea documentelor în fundal (aceeași structură ca api)
   web/            interfața
 deploy/
   helm/rag/       chart Helm
@@ -67,6 +68,30 @@ curl http://127.0.0.1:8000/healthz
 
 Containerul rulează ca utilizator fără drepturi de administrator (UID 10001) și
 funcționează cu sistemul de fișiere doar pentru citire.
+
+## Serviciul `worker`, local
+
+Aceleași unelte și aceleași comenzi `uv` ca la `api`, rulate din
+`services/worker`. Serviciul nu primește cereri de la utilizatori; portul 9000
+servește doar starea lui (`/healthz`) și metricile (`/metrics`).
+
+```
+cd services/worker
+uv sync                        # instalează bibliotecile în .venv
+uv run pytest                  # rulează testele
+uv run python -m app.main      # pornește serviciul; Ctrl+C îl oprește
+```
+
+Imaginea:
+
+```
+docker build -t rag-worker:dev .
+docker run --rm --read-only -p 127.0.0.1:9000:9000 rag-worker:dev
+curl http://127.0.0.1:9000/healthz
+```
+
+`/healthz` răspunde cu 200 cât timp bucla de lucru înaintează și cu 503 dacă
+bucla nu a mai terminat niciun pas de 30 de secunde.
 
 ## Mediul local (k3d)
 

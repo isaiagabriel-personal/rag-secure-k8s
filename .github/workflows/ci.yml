@@ -19,14 +19,22 @@ permissions:
   contents: read
 
 jobs:
-  # Verificările serviciului api: lint, formatare, teste.
-  api:
+  # Verificările serviciilor: lint, formatare, teste.
+  test:
+    # Jobul rulează o dată pentru fiecare serviciu din listă, în paralel.
+    # Un serviciu nou se adaugă aici; pașii de mai jos rămân aceiași.
+    strategy:
+      # Dacă verificările unui serviciu pică, ale celorlalte merg până la
+      # capăt, ca să se vadă toate problemele dintr-o singură rulare.
+      fail-fast: false
+      matrix:
+        service: [api, worker]
     # Sistemul de operare al runner-ului.
     runs-on: ubuntu-24.04
     # Folderul în care rulează comenzile „run" ale acestui job.
     defaults:
       run:
-        working-directory: services/api
+        working-directory: services/${{ matrix.service }}
     steps:
       # Descarcă repo-ul pe runner. Fără acest pas, runner-ul nu are codul.
       # Acțiunile externe sunt fixate pe un commit (SHA), nu pe o etichetă:
@@ -55,7 +63,7 @@ jobs:
       - name: Teste
         run: uv run pytest
   # Caută parole, chei și tokenuri în tot istoricul repo-ului. Rulează în
-  # paralel cu jobul api. Aceeași verificare există și la commit, pe laptop,
+  # paralel cu jobul test. Aceeași verificare există și la commit, pe laptop,
   # dar acolo poate fi ocolită; aici nu.
   gitleaks:
     runs-on: ubuntu-24.04
@@ -78,13 +86,22 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro"
           ghcr.io/gitleaks/gitleaks@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9
           git /repo --redact --no-banner
-  # Construiește imaginea serviciului api și o publică în ghcr.io.
-  # Imaginea are două variante sub același nume: linux/amd64 (noduri din cloud)
-  # și linux/arm64 (calculatoare cu procesor ARM, de exemplu Apple Silicon).
-  # Fiecare nod descarcă singur varianta potrivită procesorului lui.
+  # Construiește imaginea fiecărui serviciu și o publică în ghcr.io.
+  # Fiecare imagine are două variante sub același nume: linux/amd64 (noduri
+  # din cloud) și linux/arm64 (calculatoare cu procesor ARM, de exemplu
+  # Apple Silicon). Fiecare nod descarcă singur varianta potrivită
+  # procesorului lui.
   image:
+    # Jobul rulează o dată pentru fiecare serviciu din listă, în paralel,
+    # pe runner-e separate. Lista e aceeași ca la jobul test.
+    strategy:
+      # Dacă imaginea unui serviciu nu trece de scanare, celelalte se
+      # publică totuși.
+      fail-fast: false
+      matrix:
+        service: [api, worker]
     # Pornește doar dacă ambele joburi de verificare au trecut.
-    needs: [api, gitleaks]
+    needs: [test, gitleaks]
     # Publică doar la push pe main: nu la pull request și nu de pe alt branch,
     # indiferent ce declanșatoare are pipeline-ul.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -95,8 +112,8 @@ jobs:
       contents: read
       packages: write
     env:
-      # Numele imaginii în registry, fără tag.
-      IMAGE: ghcr.io/${{ github.repository_owner }}/rag-api
+      # Numele imaginii în registry, fără tag: rag-api, rag-worker.
+      IMAGE: ghcr.io/${{ github.repository_owner }}/rag-${{ matrix.service }}
     steps:
       - name: Descarca repo-ul
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -125,7 +142,7 @@ jobs:
           docker buildx build
           --platform linux/amd64
           --output "type=docker,dest=$RUNNER_TEMP/image.tar"
-          services/api
+          services/${{ matrix.service }}
 
       # Trivy caută vulnerabilități cunoscute (CVE) în pachetele din imagine:
       # ale sistemului de bază și ale bibliotecilor Python. Baza de date de
@@ -160,4 +177,4 @@ jobs:
           --tag "$IMAGE:$GITHUB_SHA"
           --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
           --push
-          services/api
+          services/${{ matrix.service }}

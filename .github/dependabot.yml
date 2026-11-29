@@ -36,6 +36,18 @@ updates:
     schedule:
       interval: weekly
 
+  # Aceleași două verificări pentru serviciul worker: imaginile din
+  # Dockerfile și bibliotecile Python.
+  - package-ecosystem: docker
+    directory: /services/worker
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: uv
+    directory: /services/worker
+    schedule:
+      interval: weekly
+
   # Verificările rulate la commit (.pre-commit-config.yaml, câmpul „rev").
   - package-ecosystem: pre-commit
     # Folderul în care se află .pre-commit-config.yaml: rădăcina repo-ului.
