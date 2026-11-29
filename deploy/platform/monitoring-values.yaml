@@ -28,10 +28,11 @@ kubeProxy:
 kubeEtcd:
   enabled: false
 
-# Prometheus citește orice ServiceMonitor din cluster. Implicit le-ar
-# accepta doar pe cele cu eticheta „release: monitoring", adică pe cele
-# aduse de acest chart; atunci fiecare aplicație ar trebui să cunoască
-# numele sub care a fost instalată monitorizarea.
+# Prometheus citește orice ServiceMonitor și orice PodMonitor din cluster.
+# Implicit le-ar accepta doar pe cele cu eticheta „release: monitoring",
+# adică pe cele aduse de acest chart; atunci fiecare aplicație ar trebui
+# să cunoască numele sub care a fost instalată monitorizarea.
 prometheus:
   prometheusSpec:
     serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false

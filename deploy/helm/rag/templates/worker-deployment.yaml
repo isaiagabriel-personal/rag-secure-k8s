@@ -1,0 +1,118 @@
+# Deployment pentru serviciul worker.
+#
+# Ce e: un obiect Kubernetes care spune „vreau să existe mereu N poduri
+# făcute după șablonul de mai jos". Dacă un pod dispare (nod oprit, proces
+# mort, șters de mână), Kubernetes creează altul în locul lui.
+#
+# De ce nu un Pod simplu: un Pod creat direct, odată șters, nu e refăcut
+# de nimeni; un Deployment îl recreează automat.
+#
+# Serviciul nu primește cereri de la utilizatori sau de la alte servicii,
+# deci podul nu are probă readiness și nici așteptare la oprire: amândouă
+# există pentru trafic. Fără probă readiness, podul e socotit gata de îndată
+# ce procesul din container a pornit. Portul lui servește doar proba
+# liveness și metricile.
+#
+# Face parte din chart-ul Helm „rag"; se instalează odată cu el.
+
+# Grupul și versiunea din API-ul Kubernetes în care e definit tipul Deployment.
+# Se află cu: kubectl api-resources | grep -i deployment
+apiVersion: apps/v1
+# Tipul obiectului.
+kind: Deployment
+metadata:
+  # Numele Deployment-ului. Podurile create de el primesc nume generate: worker-<hash>-<hash>.
+  name: worker
+  # Namespace-ul în care e instalat chart-ul (cel dat cu -n la helm install).
+  namespace: {{ .Release.Namespace }}
+# Specificația Deployment-ului: câte poduri, cum le recunoaște, după ce șablon le face.
+spec:
+  # Câte poduri identice trebuie să existe în orice moment (worker.replicas din valori).
+  replicas: {{ .Values.worker.replicas }}
+  # Cum își recunoaște Deployment-ul podurile: după etichetă, nu după nume.
+  selector:
+    matchLabels:
+      app: worker
+  # Șablonul după care se creează fiecare pod. Ce e sub „template" e un pod obișnuit.
+  template:
+    metadata:
+      # Eticheta pusă pe fiecare pod creat. Trebuie să fie identică cu cea din
+      # selector; altfel Kubernetes refuză manifestul.
+      labels:
+        app: worker
+    # Specificația podului: ce containere are.
+    spec:
+      # Nu monta în pod tokenul contului de serviciu. Tokenul permite
+      # autentificarea la API server-ul Kubernetes; aplicația nu îl apelează,
+      # deci prezența lui ar fi doar un risc dacă procesul e compromis.
+      automountServiceAccountToken: false
+      containers:
+        # Numele containerului în interiorul podului.
+        - name: worker
+          # Imaginea containerului: nume și tag, din worker.image din valori.
+          # Tag-ul e obligatoriu: fără el, Helm se oprește cu mesajul de mai jos.
+          image: '{{ .Values.worker.image.repository }}:{{ required "worker.image.tag lipseste; se da cu --set worker.image.tag=<sha>" .Values.worker.image.tag }}'
+          ports:
+            # Portul pe care ascultă serverul din serviciu (PORT din app/main.py).
+            # Pe el vin doar kubelet-ul, cu proba de mai jos, și Prometheus,
+            # după metrici. Declarația nu deschide portul; îi dă un nume,
+            # „infra", folosit în locul cifrei.
+            - name: infra
+              containerPort: 9000
+          # Liveness: „bucla de lucru mai înaintează?". Serviciul răspunde cu
+          # 503 dacă bucla nu a mai terminat niciun pas de 30 de secunde. Dacă
+          # proba eșuează de failureThreshold ori la rând, kubelet-ul repornește
+          # containerul.
+          livenessProbe:
+            # Felul verificării: o cerere HTTP GET. Reușită = cod 200–399.
+            httpGet:
+              path: /healthz
+              port: infra
+            # Câte secunde așteaptă kubelet-ul de la pornirea containerului până
+            # la prima verificare, ca procesul să apuce să deschidă portul.
+            initialDelaySeconds: 10
+            # La câte secunde se repetă verificarea.
+            periodSeconds: 10
+            # Câte secunde se așteaptă răspunsul înainte să fie socotit eșec.
+            timeoutSeconds: 2
+            # Câte eșecuri la rând duc la repornire (aici: 30 de secunde, peste
+            # cele 30 după care serviciul începe să răspundă cu 503).
+            failureThreshold: 3
+          # Reguli de securitate impuse de Kubernetes acestui container,
+          # indiferent de ce prevede imaginea. Dacă imaginea le încalcă,
+          # containerul nu pornește.
+          securityContext:
+            # Refuză pornirea dacă procesul ar rula ca root (UID 0).
+            runAsNonRoot: true
+            # Utilizatorul sub care rulează procesul; același UID ca în Dockerfile.
+            runAsUser: 10001
+            # Sistemul de fișiere al containerului e doar pentru citire: un proces
+            # compromis nu poate scrie programe pe disc și nu poate modifica codul.
+            readOnlyRootFilesystem: true
+            # Procesul nu poate obține mai multe drepturi decât are la pornire.
+            allowPrivilegeEscalation: false
+            # Scoate toate capabilitățile Linux (bucăți din puterile lui root);
+            # aplicația nu are nevoie de niciuna, portul 9000 fiind peste 1024.
+            capabilities:
+              drop: ["ALL"]
+            # Filtrul standard de apeluri de sistem: blochează apelurile către
+            # nucleu de care o aplicație obișnuită nu are nevoie.
+            seccompProfile:
+              type: RuntimeDefault
+          # Cât procesor și câtă memorie primește containerul.
+          resources:
+            # Garantat: schedulerul pune podul doar pe un nod care are atât liber.
+            requests:
+              # 50 de miimi de nucleu. Aceeași valoare ca la api, până când
+              # consumul real al serviciului e măsurat în cluster.
+              cpu: 50m
+              # Aceeași valoare ca la api, din același motiv.
+              memory: 64Mi
+            # Plafon: cât are voie cel mult.
+            limits:
+              # La depășire, containerul e încetinit, nu oprit.
+              cpu: 500m
+              # La depășire, containerul e oprit de nucleu (OOMKilled) și repornit.
+              # Limitează efectul unei scurgeri de memorie sau al unui atac
+              # care urmărește consumul resurselor nodului.
+              memory: 256Mi

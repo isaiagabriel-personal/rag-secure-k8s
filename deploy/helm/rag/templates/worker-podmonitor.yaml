@@ -1,0 +1,33 @@
+# PodMonitor pentru serviciul worker.
+#
+# Ce e: o cerere către Prometheus de a citi metricile podurilor alese mai
+# jos. Obiectul e citit de Prometheus Operator, care îl transformă în
+# configurarea lui Prometheus; aplicația nu trimite nimic, Prometheus vine
+# și citește.
+#
+# De ce PodMonitor și nu ServiceMonitor: un ServiceMonitor ajunge la poduri
+# printr-un Service, iar worker nu are Service, fiindcă nu primește cereri.
+# Un PodMonitor alege podurile direct, după etichetă.
+#
+# Tipul PodMonitor vine odată cu chart-ul de monitorizare; fără el în
+# cluster, instalarea acestui chart eșuează.
+
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: worker
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Ce poduri sunt citite: cele cu această etichetă, din namespace-ul
+  # obiectului. Eticheta e cea pusă de Deployment pe fiecare pod.
+  selector:
+    matchLabels:
+      app: worker
+  # De unde se citesc metricile, pe fiecare pod ales.
+  podMetricsEndpoints:
+    # Numele portului din Deployment (containerPort 9000).
+    - port: infra
+      # Ruta pe care serviciul își publică metricile.
+      path: /metrics
+      # La câte secunde vine Prometheus să citească.
+      interval: 30s

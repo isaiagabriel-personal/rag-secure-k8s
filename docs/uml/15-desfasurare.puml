@@ -63,7 +63,9 @@ GHA ..> NP1 : helm upgrade (OIDC)
 REG ..> NP1 : pull imagini (digest, amd64)
 REG ..> PL : pull imagini (arm64)
 PL ..> OLL : LLM_URL
-PMON ..> PAPI : /metrics
+PMON ..> PAPI : /metrics :8000
+PMON ..> POCR : /metrics :9000\n(PodMonitor)
+PMON ..> PIDX : /metrics :9000\n(PodMonitor)
 PMON ..> PNE1 : /metrics
 PMON ..> PNE2 : /metrics
 @enduml

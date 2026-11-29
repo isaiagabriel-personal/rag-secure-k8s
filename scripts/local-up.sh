@@ -27,9 +27,10 @@ TRAEFIK_CHART_VERSION=43.0.0
 # Chart-ul kube-prometheus-stack: Prometheus, Grafana și ajutoarele lor.
 MONITORING_CHART_VERSION=94.2.0
 
-# Tag-ul imaginii api: SHA-ul unui commit pentru care pipeline-ul a publicat
-# imaginea în ghcr.io. Implicit, ultimul commit de pe main cunoscut local
-# (după git fetch sau git pull). Poate fi dat din afară:
+# Tag-ul imaginilor aplicației: SHA-ul unui commit pentru care pipeline-ul
+# le-a publicat în ghcr.io. Toate serviciile primesc același tag. Implicit,
+# ultimul commit de pe main cunoscut local (după git fetch sau git pull).
+# Poate fi dat din afară:
 #   IMAGE_TAG=<sha> scripts/local-up.sh
 IMAGE_TAG="${IMAGE_TAG:-$(git -C "$REPO" rev-parse origin/main)}"
 
@@ -89,8 +90,9 @@ helm --kube-context "$CONTEXT" upgrade --install monitoring kube-prometheus-stac
 helm --kube-context "$CONTEXT" upgrade --install rag "$REPO/deploy/helm/rag" \
   --namespace rag --create-namespace \
   --set "api.image.tag=${IMAGE_TAG}" \
+  --set "worker.image.tag=${IMAGE_TAG}" \
   --wait --timeout 3m
 
 echo
-echo "Gata. Imaginea api: ${IMAGE_TAG}"
+echo "Gata. Tag-ul imaginilor: ${IMAGE_TAG}"
 echo "Verificare: curl -i http://127.0.0.1:8080/api/test  (răspunde api, cu 404 în format JSON)"

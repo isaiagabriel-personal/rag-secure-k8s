@@ -55,10 +55,10 @@ KEDA ..> OCR : scalează 0–10
 KEDA ..> IDX : scalează 0–10
 CSI --> KV : citește secretele
 CSI ..> API : montează secretele
-OP ..> MON : lista de ținte,\ndin obiectele ServiceMonitor
-MON ..> API : /metrics
-MON ..> OCR : /metrics
-MON ..> IDX : /metrics
+OP ..> MON : lista de ținte,\ndin obiectele ServiceMonitor (api)\nși PodMonitor (workeri)
+MON ..> API : /metrics :8000
+MON ..> OCR : /metrics :9000\n(direct la pod, fără Service)
+MON ..> IDX : /metrics :9000\n(direct la pod, fără Service)
 GHA --> REG : push imagini
 GHA ..> API : helm upgrade (OIDC)
 REG ..> API : pull
@@ -68,5 +68,7 @@ note bottom of API
   doar Traefik → api, web; api → PG, BLOB, SB, LLM;
   workeri → PG, BLOB, SB; web → nimic;
   egress spre internet blocat pentru api, workeri, llm.
+  Workerii nu au Service și nici rută în Traefik:
+  pe portul lor 9000 intră doar kubelet-ul și Prometheus.
 end note
 @enduml
