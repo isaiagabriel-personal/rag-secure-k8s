@@ -77,14 +77,16 @@ helm --kube-context "$CONTEXT" upgrade --install traefik traefik \
 
 # --- 5. Monitorizarea: Prometheus și Grafana ---
 # Se instalează înaintea aplicației: chart-ul aduce tipul ServiceMonitor,
-# pe care chart-ul aplicației îl folosește. Timpul de așteptare e mai lung
-# decât la Traefik, fiindcă se descarcă mai multe imagini.
+# pe care chart-ul aplicației îl folosește. Timpul de așteptare e mult mai
+# lung decât la Traefik: se descarcă mai multe imagini, unele de peste 100 MB,
+# iar pe o rețea lentă descărcarea singură trece de cinci minute. Helm merge
+# mai departe imediat ce podurile sunt gata, deci limita nu încetinește nimic.
 helm --kube-context "$CONTEXT" upgrade --install monitoring kube-prometheus-stack \
   --repo https://prometheus-community.github.io/helm-charts \
   --version "$MONITORING_CHART_VERSION" \
   --namespace monitoring --create-namespace \
   -f "$REPO/deploy/platform/monitoring-values.yaml" \
-  --wait --timeout 5m
+  --wait --timeout 10m
 
 # --- 6. Aplicația ---
 helm --kube-context "$CONTEXT" upgrade --install rag "$REPO/deploy/helm/rag" \

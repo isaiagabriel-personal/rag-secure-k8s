@@ -38,6 +38,21 @@ ports:
     nodeFilters:
       - loadbalancer
 
+# Un registry de imagini pornit odată cu clusterul, ca un container în plus.
+# În el ajung doar imaginile construite pe calculator în timpul dezvoltării
+# (vezi Tiltfile); imaginile publicate se descarcă în continuare din ghcr.io.
+# Nu are autentificare, de aceea e publicat doar pe adresa locală.
+registries:
+  create:
+    # Numele containerului și numele sub care îl găsesc nodurile, în
+    # rețeaua lor: licenta-registry:5000.
+    name: licenta-registry
+    # Doar pe adresa locală: registry-ul nu e accesibil din rețea.
+    host: "127.0.0.1"
+    # Portul de pe calculatorul gazdă. 5000, cel obișnuit, e folosit pe
+    # macOS de sistem (AirPlay); în container registry-ul ascultă pe 5000.
+    hostPort: "5001"
+
 options:
   k3s:
     extraArgs:

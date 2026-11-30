@@ -41,6 +41,8 @@ node "Laptop de dezvoltare (macOS)" as DEV {
     node "Azurite + emulator Service Bus" as EMU
   }
   node "Ollama (Metal)" as OLL
+  node "registry local de imagini\n(container, 127.0.0.1:5001)" as LREG
+  node "Tilt + Docker" as TILT
 }
 
 BR --> LB : HTTPS
@@ -63,6 +65,8 @@ GHA ..> NP1 : helm upgrade (OIDC)
 REG ..> NP1 : pull imagini (digest, amd64)
 REG ..> PL : pull imagini (arm64)
 PL ..> OLL : LLM_URL
+TILT --> LREG : build local + push\n(doar în dezvoltare)
+LREG ..> PL : pull imagini de lucru
 PMON ..> PAPI : /metrics :8000
 PMON ..> POCR : /metrics :9000\n(PodMonitor)
 PMON ..> PIDX : /metrics :9000\n(PodMonitor)

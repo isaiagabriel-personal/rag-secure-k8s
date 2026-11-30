@@ -41,6 +41,7 @@ deploy/
   platform/       valorile chart-urilor de platformă (Traefik, monitorizare)
   local/          descrierea clusterului local, pentru k3d
 scripts/          pornirea mediului local
+Tiltfile          bucla rapidă de dezvoltare pe clusterul local (Tilt)
 infra/terraform/  infrastructura din Azure
 tests/            teste la nivel de sistem (atacuri, evaluare)
 docs/             diagrame și decizii de arhitectură
@@ -108,8 +109,9 @@ fost probat proiectul (macOS, procesor arm64).
 | [Helm](https://helm.sh) | 4.3 | instalează chart-urile |
 | [uv](https://docs.astral.sh/uv/) | 0.13 | bibliotecile Python și testele serviciilor |
 | `git` | | SHA-ul commit-ului e tag-ul imaginii |
+| [Tilt](https://tilt.dev) | 0.37 | opțional: reconstruiește și reinstalează un serviciu la fiecare fișier salvat |
 
-Cu Homebrew: `brew install k3d helm uv`, plus Docker Desktop.
+Cu Homebrew: `brew install k3d helm uv tilt`, plus Docker Desktop.
 
 ### Pornire
 
@@ -121,7 +123,7 @@ Scriptul poate fi rulat de oricâte ori; face doar ce lipsește. În ordine:
 
 1. verifică uneltele și că Docker rulează;
 2. creează clusterul descris în `deploy/local/k3d-config.yaml` (un nod server,
-   doi agenți) sau îl pornește, dacă există;
+   doi agenți și un registry local de imagini) sau îl pornește, dacă există;
 3. instalează tipurile de obiecte ale standardului Gateway API;
 4. instalează Traefik, cu valorile din `deploy/platform/traefik-values.yaml`;
 5. instalează monitorizarea (chart-ul `kube-prometheus-stack`, release-ul
@@ -131,10 +133,16 @@ Scriptul poate fi rulat de oricâte ori; face doar ce lipsește. În ordine:
 Monitorizarea vine înaintea aplicației: chart-ul ei aduce tipul de obiect
 `ServiceMonitor`, pe care chart-ul aplicației îl folosește.
 
-Imaginea `api` e descărcată din ghcr.io; tag-ul e SHA-ul ultimului commit de pe
-`main` cunoscut local. Altă versiune: `IMAGE_TAG=<sha> scripts/local-up.sh`.
-Imaginea e publică și are două variante, `linux/amd64` și `linux/arm64`;
-fiecare nod o ia pe cea potrivită procesorului său.
+Imaginile serviciilor (`rag-api`, `rag-worker`) sunt descărcate din ghcr.io;
+tag-ul e SHA-ul ultimului commit de pe `main` cunoscut local, același pentru
+toate. Altă versiune: `IMAGE_TAG=<sha> scripts/local-up.sh`. Imaginile sunt
+publice și au două variante, `linux/amd64` și `linux/arm64`; fiecare nod o ia
+pe cea potrivită procesorului său.
+
+Prima rulare descarcă zeci de imagini din mai multe registry-uri publice și
+durează câteva minute; pe o rețea lentă, mai mult. Dacă scriptul se oprește
+cu `context deadline exceeded`, descărcarea continuă în cluster și scriptul
+poate fi rulat din nou.
 
 ### Adrese
 
@@ -142,8 +150,11 @@ fiecare nod o ia pe cea potrivită procesorului său.
 | --- | --- |
 | `127.0.0.1:6550` | API server-ul clusterului (folosit de `kubectl` și Helm) |
 | `127.0.0.1:8080` | intrarea HTTP: Traefik, apoi serviciile aplicației |
+| `127.0.0.1:5001` | registry-ul local de imagini (folosit de Tilt); nodurile îl văd ca `licenta-registry:5000` |
 
-Ambele sunt publicate doar pe adresa locală, nu și în rețea.
+Toate sunt publicate doar pe adresa locală, nu și în rețea. Registry-ul nu
+are autentificare. Portul 5000, obișnuit pentru un registry, e ocupat pe macOS
+de sistem.
 
 ```
 curl -i http://127.0.0.1:8080/api/test
@@ -154,12 +165,37 @@ aplicației, răspunsul e un `404` în format JSON, dat de `api`. Rutele de
 infrastructură (`/healthz`, `/readyz`, `/metrics`) nu au regulă de rutare și
 primesc `404` direct de la Traefik.
 
+### Dezvoltare cu Tilt
+
+`scripts/local-up.sh` instalează imaginile publicate de pipeline. Pentru lucrul
+la cod există o buclă mai scurtă, descrisă în `Tiltfile`:
+
+```
+tilt up        # pornește; spațiu deschide interfața, la http://localhost:10350
+```
+
+Cât rulează, Tilt urmărește `services/api` și `services/worker`. La fiecare
+fișier salvat construiește imaginea serviciului pe calculator, o urcă în
+registry-ul local și înlocuiește podurile, fără commit și fără pipeline.
+Ctrl+C îl oprește; podurile rămân cu ultima imagine construită.
+
+Imaginile construite așa nu trec prin teste și scanare și nu ajung în ghcr.io.
+Tilt aplică obiectele chart-ului direct, fără Helm, deci release-ul `rag` nu
+mai descrie ce rulează. Întoarcerea la versiunea publicată:
+
+```
+tilt down                # șterge obiectele aplicației
+scripts/local-up.sh      # le instalează la loc, cu imaginile din ghcr.io
+```
+
+Tilt refuză să pornească dacă e conectat la alt cluster decât `k3d-licenta`.
+
 ### Oprire și ștergere
 
 ```
 k3d cluster stop licenta      # oprește nodurile; datele rămân
 k3d cluster start licenta     # le pornește la loc
-k3d cluster delete licenta    # șterge clusterul cu totul
+k3d cluster delete licenta    # șterge clusterul cu totul, inclusiv registry-ul local
 ```
 
 Clusterul se oprește înainte de închiderea Docker Desktop. Repornit doar de
@@ -170,7 +206,7 @@ Comenzi utile pentru chart:
 
 ```
 helm lint deploy/helm/rag                  # verifică chart-ul
-helm template rag deploy/helm/rag -n rag --set api.image.tag=test   # afișează manifestele generate, fără să le trimită
+helm template rag deploy/helm/rag -n rag --set api.image.tag=test --set worker.image.tag=test   # afișează manifestele generate, fără să le trimită
 helm history rag -n rag                    # reviziile instalării
 helm rollback rag <revizie> -n rag         # revine la o revizie anterioară
 ```
