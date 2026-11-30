@@ -19,7 +19,7 @@ servicii AI externe.
 | `.github/workflows/ci.yml` | pipeline: ruff și teste pentru fiecare serviciu, gitleaks pe tot istoricul, scanare Trivy, apoi publicarea imaginilor `rag-api` și `rag-worker` în ghcr.io (`linux/amd64` și `linux/arm64`), cu SHA-ul commit-ului ca tag |
 | `.github/dependabot.yml` | Dependabot propune săptămânal actualizări pentru acțiunile GitHub, imaginile din Dockerfile, bibliotecile Python și verificările pre-commit |
 | `services/web` | neimplementat |
-| `infra/terraform` | neimplementat |
+| `infra/terraform` | infrastructura din Azure descrisă pentru Terraform și verificată cu `terraform validate`; nu a fost creată încă în Azure |
 | `docs/uml` | diagramele UML ale sistemului (PlantUML) |
 
 ## Structura
@@ -109,6 +109,7 @@ fost probat proiectul (macOS, procesor arm64).
 | [Helm](https://helm.sh) | 4.3 | instalează chart-urile |
 | [uv](https://docs.astral.sh/uv/) | 0.13 | bibliotecile Python și testele serviciilor |
 | `git` | | SHA-ul commit-ului e tag-ul imaginii |
+| [Terraform](https://developer.hashicorp.com/terraform) | 1.17 | opțional local: verifică fișierele din `infra/terraform` |
 | [Tilt](https://tilt.dev) | 0.37 | opțional: reconstruiește și reinstalează un serviciu la fiecare fișier salvat |
 
 Cu Homebrew: `brew install k3d helm uv tilt`, plus Docker Desktop.
@@ -255,3 +256,38 @@ Ce impune chart-ul containerului `api`:
 - fără tokenul contului de serviciu montat în pod;
 - cereri și limite de procesor și memorie;
 - probe de liveness (`/healthz`) și readiness (`/readyz`).
+
+## Infrastructura din Azure (Terraform)
+
+Resursele din Azure sunt descrise în `infra/terraform`, câte un fișier pe
+subiect. Nimic din ele nu a fost creat încă; fișierele sunt verificate doar
+ca formă.
+
+| Fișier | Ce descrie |
+| --- | --- |
+| `main.tf` | versiunile cerute, provider-ele, grupul de resurse, sufixul numelor unice |
+| `network.tf` | rețeaua privată, subrețelele clusterului și bazei de date, zona DNS privată |
+| `aks.tf` | clusterul AKS: node pool-ul `system` (1–3 mașini) și node pool-ul `llm` (0–1 mașină cu placă grafică, spot) |
+| `postgres.tf` | serverul PostgreSQL fără adresă publică, extensia `vector`, baza de date `rag` |
+| `storage.tf` | contul de stocare pentru documente și cozile Service Bus (`ingest`, `index`, `maintenance`), fără chei de acces |
+| `keyvault.tf` | seiful de secrete și parola bazei de date, generată de Terraform |
+| `github.tf` | identitatea cu care pipeline-ul instalează în cluster, fără parolă (OIDC) |
+| `variables.tf`, `outputs.tf` | valorile care se pot schimba la rulare și cele afișate după creare |
+
+Verificare, fără cont Azure:
+
+```
+cd infra/terraform
+terraform init       # descarcă provider-ele în .terraform/ (nu intră în repo)
+terraform fmt        # aranjează fișierele după stilul standard
+terraform validate   # verifică numele resurselor, câmpurile și trimiterile
+```
+
+`terraform validate` nu contactează Azure. Nu poate spune dacă regiunea are
+tipurile de mașini cerute, dacă există cotă pentru ele sau dacă numele sunt
+libere; acestea se află abia la `terraform plan`, cu un abonament.
+
+`.terraform.lock.hcl` fixează versiunile exacte ale provider-elor și face
+parte din repo. Starea Terraform (`terraform.tfstate`) conține parola bazei
+de date și nu se comite niciodată.
+
