@@ -45,12 +45,14 @@ resource "azurerm_postgresql_flexible_server" "main" {
   depends_on = [azurerm_private_dns_zone_virtual_network_link.postgres]
 }
 
-# Extensiile pe care serverul are voie să le activeze. „vector" (pgvector)
-# adaugă tipul de coloană pentru vectori și căutarea după apropiere.
+# Extensiile pe care serverul are voie să le activeze, despărțite prin virgulă.
+# „vector" (pgvector) adaugă tipul de coloană pentru vectori și căutarea după
+# apropiere; „unaccent" scoate diacriticele din cuvinte, pentru căutarea pe
+# cuvinte. Amândouă sunt pornite de migrările serviciului api.
 resource "azurerm_postgresql_flexible_server_configuration" "extensions" {
   name      = "azure.extensions"
   server_id = azurerm_postgresql_flexible_server.main.id
-  value     = "VECTOR"
+  value     = "VECTOR,UNACCENT"
 }
 
 # Baza de date a aplicației, în interiorul serverului.

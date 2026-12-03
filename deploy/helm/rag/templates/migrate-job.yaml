@@ -1,0 +1,75 @@
+# Jobul de migrare: aduce schema bazei de date la zi înaintea fiecărei
+# instalări sau actualizări a aplicației.
+#
+# Un Job pornește un pod, așteaptă ca procesul din el să se termine și reține
+# dacă a reușit. Acesta rulează imaginea api cu altă comandă decât serverul
+# web: „alembic upgrade head", care aplică migrările încă neaplicate din
+# services/api/migrations. Dacă nu e nimic nou, se termină fără nicio schimbare.
+#
+# Dacă Jobul eșuează, Helm oprește instalarea: podurile vechi rămân în
+# funcțiune, cu schema veche.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    # „Hook": Helm nu creează obiectul odată cu restul chart-ului, ci într-un
+    # moment anume. Aici: înainte de instalare și înainte de fiecare
+    # actualizare, deci înainte ca podurile noi să pornească.
+    helm.sh/hook: pre-install,pre-upgrade
+    # Înainte de a crea Jobul, Helm îl șterge pe cel rămas de la rularea
+    # trecută; un Job nu poate fi pornit a doua oară. Cel mai recent rămâne în
+    # cluster, ca jurnalul lui să poată fi citit.
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  # De câte ori e reîncercat un pod eșuat înainte ca Jobul să fie socotit eșuat.
+  # O migrare greșită nu se repară prin repetare, deci o singură reîncercare,
+  # pentru cazul în care baza nu răspundea încă.
+  backoffLimit: 1
+  template:
+    spec:
+      # La eșec, podul nu e repornit pe loc; reîncercarea o face Jobul, cu un
+      # pod nou, după regula de mai sus.
+      restartPolicy: Never
+      # Podul nu vorbește cu API-ul Kubernetes, deci nu primește token.
+      automountServiceAccountToken: false
+      containers:
+        - name: migrate
+          # Aceeași imagine ca a serviciului api: conține migrările și Alembic.
+          image: '{{ .Values.api.image.repository }}:{{ required "api.image.tag lipseste; se da cu --set api.image.tag=<sha>" .Values.api.image.tag }}'
+          # Comanda rulată în locul celei din imagine (serverul web).
+          command: ["/app/.venv/bin/alembic", "upgrade", "head"]
+          # Variabilele din care app/db.py alcătuiește adresa bazei de date.
+          env:
+            - name: DB_HOST
+              value: {{ .Values.database.host | quote }}
+            - name: DB_PORT
+              value: {{ .Values.database.port | quote }}
+            - name: DB_NAME
+              value: {{ .Values.database.name | quote }}
+            - name: DB_USER
+              value: {{ .Values.database.adminUser | quote }}
+            # Parola nu e scrisă în chart: e citită din Secret la pornirea podului.
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.adminPasswordSecret.name }}
+                  key: {{ .Values.database.adminPasswordSecret.key }}
+          # Aceleași restricții ca la serviciul api.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi

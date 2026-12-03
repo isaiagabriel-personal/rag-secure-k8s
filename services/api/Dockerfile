@@ -34,6 +34,10 @@ WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 # Codul aplicației.
 COPY app ./app
+# Migrările bazei de date și setările Alembic. Aceeași imagine le aplică la
+# instalare, pornită cu altă comandă (alembic upgrade head) decât serverul web.
+COPY alembic.ini ./
+COPY migrations ./migrations
 # PYTHONDONTWRITEBYTECODE: Python nu scrie fișiere .pyc (containerul rulează cu sistem de fișiere read-only).
 # PYTHONUNBUFFERED: logurile ajung imediat pe stdout, de unde le ia Docker/Kubernetes.
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

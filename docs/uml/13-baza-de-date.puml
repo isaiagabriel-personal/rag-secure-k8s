@@ -8,17 +8,19 @@ skinparam linetype ortho
 entity users {
   *id : uuid <<PK>>
   --
-  *email : text <<unique>>
+  *email : text <<unique, litere mici>>
+  *display_name : text
   *password_hash : text
+  *is_admin : bool
   *created_at : timestamptz
 }
 entity knowledge_bases {
   *id : uuid <<PK>>
   --
   *name : text
-  description : text
+  *description : text
   *owner_id : uuid <<FK users>>
-  tags : text[]
+  *tags : text[]
   *created_at : timestamptz
   deleted_at : timestamptz
 }
@@ -33,21 +35,21 @@ entity documents {
   --
   *kb_id : uuid <<FK>>
   *title : text
-  tags : text[]
-  current_version_id : uuid
+  *tags : text[]
+  current_version_id : uuid <<FK>>
   *created_at : timestamptz
 }
 entity document_versions {
   *id : uuid <<PK>>
   --
   *document_id : uuid <<FK>>
+  *kb_id : uuid <<FK>> (RLS)
   *blob_path : text
   *sha256 : text
-  size_bytes : bigint
+  *size_bytes : bigint
   pages_count : int
   *status : text
-  suspicious_pages : int
-  superseded_by : uuid
+  *suspicious_pages : int
   error : text
   *created_at : timestamptz
 }
@@ -55,11 +57,12 @@ entity pages {
   *id : uuid <<PK>>
   --
   *version_id : uuid <<FK>>
+  *kb_id : uuid <<FK>> (RLS)
   *page_no : int
-  text : text
+  *text : text
   ocr_confidence : real
   *suspicious : bool
-  suspicious_reasons : text[]
+  *suspicious_reasons : text[]
 }
 entity chunks {
   *id : uuid <<PK>>
@@ -69,18 +72,21 @@ entity chunks {
   *page_no : int
   *chunk_no : int
   *text : text
-  tsv : tsvector <<GIN>>
-  embedding : vector(1024) <<HNSW>>
+  tsv : tsvector <<calculată, GIN>>
+  *embedding : vector(1024) <<HNSW>>
   *suspicious : bool
 }
 entity jobs {
   *id : uuid <<PK>>
   --
-  *type : text
+  *type : text (ocr|index)
   *version_id : uuid <<FK>>
-  *status : text
-  attempts : int
+  *kb_id : uuid <<FK>>
+  *status : text (queued|running|done|failed)
+  *attempts : int
   last_error : text
+  *created_at : timestamptz
+  finished_at : timestamptz
 }
 entity conversations {
   *id : uuid <<PK>>
@@ -118,6 +124,7 @@ users ||--o{ kb_members
 knowledge_bases ||--o{ kb_members
 knowledge_bases ||--o{ documents
 documents ||--|{ document_versions
+documents |o--o| document_versions : versiunea curentă
 document_versions ||--|{ pages
 document_versions ||--o{ chunks
 knowledge_bases ||--o{ chunks : kb_id (RLS)
@@ -130,5 +137,17 @@ note bottom of chunks
   Politica RLS: un rând e vizibil rolului app_user doar dacă
   kb_id IN (SELECT kb_id FROM kb_members
             WHERE user_id = current_setting('app.user_id')::uuid)
+  sau dacă utilizatorul are is_admin.
+end note
+
+note bottom of document_versions
+  kb_id e copiat în document_versions, pages, chunks și jobs.
+  Cheile străine compuse (id, kb_id) garantează că e același
+  cu al documentului.
+end note
+
+note right of messages
+  conversations, messages și audit_log
+  se creează în faza de interogare.
 end note
 @enduml

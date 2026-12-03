@@ -8,10 +8,19 @@ version = "0.1.0"
 requires-python = ">=3.12"
 # Biblioteci necesare la rulare; ajung în imaginea Docker. Adăugate cu: uv add <nume>
 dependencies = [
+    # Migrările: aplică în ordine schimbările de schemă din migrations/.
+    "alembic>=1.20.1",
     # Framework-ul web: definește rutele și validează datele.
     "fastapi>=0.165.0",
     # Publică metricile HTTP pe /metrics pentru Prometheus.
     "prometheus-fastapi-instrumentator>=8.1.0",
+    # Driverul PostgreSQL: deschide conexiunea și vorbește protocolul bazei.
+    # Extra [binary] aduce driverul gata compilat, împreună cu biblioteca de
+    # sistem a PostgreSQL (libpq), ca imaginea să nu aibă nevoie de ea separat.
+    "psycopg[binary]>=3.3.9",
+    # Stratul de lucru cu baza de date: ține conexiunile și tranzacțiile.
+    # Alembic e construit peste el.
+    "sqlalchemy>=2.1.9",
     # Serverul care ascultă pe port și rulează aplicația FastAPI.
     # Fără extra [standard]: pachetele opționale (reload, websockets, uvloop)
     # nu sunt folosite, iar fără ele imaginea are mai puține dependențe.

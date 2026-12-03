@@ -1,0 +1,156 @@
+# PostgreSQL pentru clusterul local.
+#
+# Baza de date a aplicației, pornită în namespace-ul „rag". Fișierul e folosit
+# doar pe clusterul local: în Azure baza este un serviciu gestionat (PostgreSQL
+# Flexible Server), descris în infra/terraform/postgres.tf. De aceea stă aici,
+# și nu în chart-ul aplicației.
+#
+# Conține două obiecte, despărțite prin „---":
+#   Service      adresa stabilă la care serviciile găsesc baza: postgres:5432
+#   StatefulSet  podul cu PostgreSQL și discul lui
+#
+# Parola administratorului vine din Secretul „postgres", cheia „password",
+# creat de scripts/local-up.sh înaintea acestui fișier.
+#
+# Aplicare (o face scripts/local-up.sh):
+#   kubectl --context k3d-licenta apply -f deploy/local/postgres.yaml
+
+# --- Adresa bazei în cluster ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: rag
+spec:
+  # Trimite traficul către podurile cu această etichetă.
+  selector:
+    app: postgres
+  ports:
+    # 5432 este portul standard al PostgreSQL. „port" e cel la care răspunde
+    # Service-ul, „targetPort" e portul numit „postgres" din container.
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+# --- Podul cu PostgreSQL și discul lui ---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: rag
+spec:
+  # Service-ul de care ține StatefulSet-ul; câmp obligatoriu.
+  serviceName: postgres
+  # Un singur pod, numit postgres-0. Două poduri ar însemna două servere
+  # independente, fiecare cu discul lui, nu o bază de date în două copii.
+  replicas: 1
+  # Podurile administrate de acest StatefulSet: cele cu eticheta de mai jos.
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      securityContext:
+        # Volumul e montat cu grupul 999, ca procesul (UID 999) să poată
+        # scrie în el.
+        fsGroup: 999
+      containers:
+        - name: postgres
+          # Imaginea oficială pgvector: PostgreSQL 16 (aceeași versiune ca în
+          # Azure) cu extensia de vectori 0.8.7 instalată. Fixată pe digest,
+          # ca același nume să însemne mereu aceeași imagine.
+          image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            # Parola utilizatorului „postgres", administratorul bazei. Imaginea
+            # o citește doar la prima pornire, când creează fișierele bazei.
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres
+                  key: password
+            # Baza de date creată la prima pornire; același nume ca în Azure.
+            - name: POSTGRES_DB
+              value: rag
+            # Dosarul în care PostgreSQL își ține fișierele: un subdosar al
+            # volumului. Rădăcina volumului poate conține fișiere puse de
+            # sistemul de stocare, iar PostgreSQL cere un dosar gol.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            # Discul care rămâne între reporniri.
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            # Dosare în care PostgreSQL scrie fișiere de lucru (socket-ul local
+            # și fișiere temporare). Sunt montate separat pentru că restul
+            # sistemului de fișiere e doar pentru citire.
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+          # Proba de pregătire: podul primește trafic doar după ce PostgreSQL
+          # acceptă conexiuni. pg_isready e un program din imagine care
+          # întreabă serverul dacă e gata.
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "rag"]
+            periodSeconds: 5
+          # Proba de viață: dacă serverul nu mai răspunde de mai multe ori la
+          # rând, containerul e repornit.
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "rag"]
+            # Lasă timp primei porniri, care creează fișierele bazei.
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          # Aceleași restricții ca la serviciile aplicației.
+          securityContext:
+            # Refuză pornirea dacă procesul ar rula ca root (UID 0).
+            runAsNonRoot: true
+            # 999 este utilizatorul „postgres" din imagine.
+            runAsUser: 999
+            runAsGroup: 999
+            # Sistemul de fișiere al containerului e doar pentru citire; se
+            # poate scrie numai în volumele montate mai sus.
+            readOnlyRootFilesystem: true
+            # Procesul nu poate obține mai multe drepturi decât are la pornire.
+            allowPrivilegeEscalation: false
+            # Scoate toate capabilitățile Linux (bucăți din puterile lui root).
+            capabilities:
+              drop: ["ALL"]
+            # Filtrul standard de apeluri de sistem.
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            # Garantat: podul e pus doar pe un nod care are atât liber.
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            # Plafonul de memorie; peste el containerul e oprit și repornit.
+            limits:
+              memory: 512Mi
+      volumes:
+        # Dosare goale, create odată cu podul și șterse odată cu el.
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+  # Cererea de volum (PersistentVolumeClaim), scrisă ca șablon: StatefulSet-ul
+  # creează câte una pentru fiecare pod, aici „data-postgres-0". Volumul rămâne
+  # când podul e șters sau repornit.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        # Volumul poate fi montat pentru scriere de un singur nod.
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            # Spațiul cerut. Clasa de stocare nu e numită, deci se folosește
+            # cea implicită a clusterului (pe k3d: local-path).
+            storage: 2Gi

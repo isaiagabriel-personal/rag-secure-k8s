@@ -11,11 +11,11 @@ servicii AI externe.
 
 | Componentă | Stare |
 | --- | --- |
-| `services/api` | serviciu FastAPI cu rutele de infrastructură (`/healthz`, `/readyz`, `/metrics`), teste, imagine Docker |
+| `services/api` | serviciu FastAPI cu rutele de infrastructură (`/healthz`, `/readyz`, `/metrics`), teste, imagine Docker; migrările bazei de date (`migrations/`, Alembic): patru migrări, care creează tabelele pentru utilizatori, baze de cunoștințe, documente, pagini, fragmente și joburi |
 | `services/worker` | schelet al serviciului de procesare în fundal: buclă de lucru fără sarcini reale, rutele de infrastructură (`/healthz`, `/metrics`) pe portul 9000, teste, imagine Docker |
-| `deploy/helm/rag` | chart Helm cu șabloanele pentru `api`: Deployment (probe, reguli de securitate, resurse), Service, regula de rutare (HTTPRoute), cererea de citire a metricilor (ServiceMonitor) și dashboard-ul Grafana (ConfigMap); pentru `worker`: Deployment (fără Service, fiindcă nu primește cereri) și cererea de citire a metricilor direct de la pod (PodMonitor) |
+| `deploy/helm/rag` | chart Helm cu șabloanele pentru `api`: Deployment (probe, reguli de securitate, resurse), Service, regula de rutare (HTTPRoute), cererea de citire a metricilor (ServiceMonitor) și dashboard-ul Grafana (ConfigMap); Jobul `migrate`, care aplică migrările bazei de date înaintea fiecărei instalări sau actualizări; pentru `worker`: Deployment (fără Service, fiindcă nu primește cereri) și cererea de citire a metricilor direct de la pod (PodMonitor) |
 | `deploy/platform` | setările componentelor de platformă instalate în cluster: Traefik (proxy-ul invers de la intrare) și monitorizarea (Prometheus, Grafana) |
-| `deploy/local`, `scripts/local-up.sh` | descrierea clusterului local (k3d) și scriptul care îl construiește de la zero |
+| `deploy/local`, `scripts/local-up.sh` | descrierea clusterului local (k3d), baza de date PostgreSQL a mediului local (`postgres.yaml`) și scriptul care construiește totul de la zero |
 | `.github/workflows/ci.yml` | pipeline: ruff și teste pentru fiecare serviciu, gitleaks pe tot istoricul, scanare Trivy, apoi publicarea imaginilor `rag-api` și `rag-worker` în ghcr.io (`linux/amd64` și `linux/arm64`), cu SHA-ul commit-ului ca tag |
 | `.github/dependabot.yml` | Dependabot propune săptămânal actualizări pentru acțiunile GitHub, imaginile din Dockerfile, bibliotecile Python și verificările pre-commit |
 | `scripts/eval-docs.sh`, `scripts/eval-model.py`, `tests/eval` | scriptul care compară modelele de limbaj pe întrebările de evaluare (`eval-model.py`); scriptul care descarcă local documentele de evaluare (ghiduri de cardiologie, în afara repo-ului); `tests/eval/intrebari-model.toml`: cele 20 de întrebări pe care se compară modelele, cu răspuns de referință și pagina sursă |
@@ -30,6 +30,9 @@ servicii AI externe.
 services/
   api/            serviciul HTTP (FastAPI)
     app/          codul aplicației
+    migrations/   migrările bazei de date (Alembic); versions/ ține câte un
+                  fișier pentru fiecare schimbare a schemei
+    alembic.ini   setările Alembic
     tests/        testele serviciului
     Dockerfile    imaginea, construită în două etape
   worker/         procesarea documentelor în fundal (aceeași structură ca api)
@@ -41,7 +44,8 @@ deploy/
     templates/    șabloanele manifestelor Kubernetes
     dashboards/   descrierile dashboard-urilor Grafana (JSON)
   platform/       valorile chart-urilor de platformă (Traefik, monitorizare)
-  local/          descrierea clusterului local, pentru k3d
+  local/          ce există doar pe clusterul local: descrierea lui pentru k3d
+                  și baza de date PostgreSQL (postgres.yaml)
 scripts/          pornirea mediului local; descărcarea documentelor de evaluare
 Tiltfile          bucla rapidă de dezvoltare pe clusterul local (Tilt)
 infra/terraform/  infrastructura din Azure
@@ -113,6 +117,7 @@ fost probat proiectul (macOS, procesor arm64).
 | [Helm](https://helm.sh) | 4.3 | instalează chart-urile |
 | [uv](https://docs.astral.sh/uv/) | 0.13 | bibliotecile Python și testele serviciilor |
 | `git` | | SHA-ul commit-ului e tag-ul imaginii |
+| `openssl` | | generează parola bazei de date locale (vine cu macOS) |
 | [Terraform](https://developer.hashicorp.com/terraform) | 1.17 | opțional local: verifică fișierele din `infra/terraform` |
 | [Tilt](https://tilt.dev) | 0.37 | opțional: reconstruiește și reinstalează un serviciu la fiecare fișier salvat |
 
@@ -133,7 +138,11 @@ Scriptul poate fi rulat de oricâte ori; face doar ce lipsește. În ordine:
 4. instalează Traefik, cu valorile din `deploy/platform/traefik-values.yaml`;
 5. instalează monitorizarea (chart-ul `kube-prometheus-stack`, release-ul
    `monitoring`), cu valorile din `deploy/platform/monitoring-values.yaml`;
-6. instalează aplicația (chart-ul `deploy/helm/rag`, release-ul `rag`).
+6. creează namespace-ul `rag` și Secretul `postgres`, cu o parolă aleatoare
+   pentru baza de date; un Secret existent e păstrat;
+7. pornește baza de date PostgreSQL (`deploy/local/postgres.yaml`) și așteaptă
+   până acceptă conexiuni;
+8. instalează aplicația (chart-ul `deploy/helm/rag`, release-ul `rag`).
 
 Monitorizarea vine înaintea aplicației: chart-ul ei aduce tipul de obiect
 `ServiceMonitor`, pe care chart-ul aplicației îl folosește.
@@ -170,6 +179,100 @@ aplicației, răspunsul e un `404` în format JSON, dat de `api`. Rutele de
 infrastructură (`/healthz`, `/readyz`, `/metrics`) nu au regulă de rutare și
 primesc `404` direct de la Traefik.
 
+### Baza de date
+
+Pe clusterul local, PostgreSQL rulează în namespace-ul `rag`, ca StatefulSet
+cu un singur pod (`postgres-0`), din imaginea `pgvector/pgvector` (PostgreSQL
+16 cu extensia de vectori). E descris în `deploy/local/postgres.yaml`, separat
+de chart-ul aplicației, fiindcă în Azure baza este un serviciu gestionat
+(`infra/terraform/postgres.tf`).
+
+| Ce | Valoare |
+| --- | --- |
+| adresa în cluster | `postgres:5432` (Service-ul `postgres`) |
+| baza de date | `rag` |
+| utilizatorul administrator | `postgres` |
+| parola | în Secretul `postgres`, cheia `password`; generată la prima rulare a scriptului |
+| datele | un volum de 2 GB, cerut de StatefulSet (`data-postgres-0`) |
+
+Baza nu e publicată în afara clusterului. De pe calculator se ajunge la ea
+printr-un tunel temporar, deschis cât rulează comanda:
+
+```
+kubectl --context k3d-licenta -n rag port-forward svc/postgres 15432:5432
+```
+
+Portul 15432 de pe calculator e ales ca să nu se suprapună cu un PostgreSQL
+instalat local, care ar ocupa 5432. Parola, copiată în clipboard fără să fie
+afișată (`pbcopy` e comanda macOS):
+
+```
+kubectl --context k3d-licenta -n rag get secret postgres -o jsonpath='{.data.password}' | base64 -d | pbcopy
+```
+
+Datele de conectare pentru un client PostgreSQL: adresa `127.0.0.1`, portul
+`15432`, baza `rag`, utilizatorul `postgres`.
+
+Containerul bazei rulează cu aceleași restricții ca serviciile aplicației:
+utilizator neprivilegiat (UID 999, cel din imagine), sistem de fișiere doar
+pentru citire, fără capabilități Linux.
+
+### Migrările bazei de date
+
+Schema bazei de date (tabele, indexuri, extensii) e creată doar prin migrări:
+fișiere numerotate din `services/api/migrations/versions/`, fiecare cu o
+schimbare a schemei, scrisă în SQL. Alembic le aplică în ordine și ține minte
+în tabela `alembic_version` la care a ajuns baza.
+
+| Migrare | Ce creează |
+| --- | --- |
+| `0001` | `users`, `knowledge_bases`, `kb_members` |
+| `0002` | `documents`, `document_versions`, `pages` |
+| `0003` | extensiile `vector` și `unaccent`, regulile de căutare `romanian_unaccent`, `chunks` |
+| `0004` | `jobs` |
+
+La instalarea și la fiecare actualizare a aplicației, migrările sunt aplicate
+de Jobul `migrate` din chart, înaintea pornirii podurilor noi. Jobul rulează
+imaginea `api` cu comanda `alembic upgrade head`. Dacă eșuează, instalarea se
+oprește. Jurnalul ultimei rulări:
+
+```
+kubectl --context k3d-licenta -n rag logs job/migrate
+```
+
+De pe calculator, migrările se rulează prin tunelul de mai sus. Adresa bazei
+vine din cinci variabile de mediu, citite de `services/api/app/db.py`:
+
+```
+cd services/api
+export DB_HOST=127.0.0.1 DB_PORT=15432 DB_NAME=rag DB_USER=postgres
+export DB_PASSWORD="$(kubectl --context k3d-licenta -n rag get secret postgres -o jsonpath='{.data.password}' | base64 -d)"
+```
+
+| Comandă | Ce face |
+| --- | --- |
+| `uv run alembic upgrade head` | aplică toate migrările încă neaplicate |
+| `uv run alembic current` | arată la ce migrare a ajuns baza |
+| `uv run alembic history` | listează migrările, de la cea mai nouă |
+| `uv run alembic downgrade -1` | desface ultima migrare aplicată |
+| `uv run alembic downgrade base` | desface toate migrările (baza rămâne fără tabele) |
+
+O migrare nouă:
+
+```
+uv run alembic revision --rev-id 0005 -m "descriere scurta"
+```
+
+Comanda creează fișierul `migrations/versions/0005_descriere_scurta.py`, cu
+două funcții de completat: `upgrade()`, care face schimbarea, și
+`downgrade()`, care o desface. Numărul (`--rev-id`) e următorul din șir;
+descrierea se scrie fără diacritice, fiindcă din ea se formează numele
+fișierului. Înainte de commit, migrarea se probează în ambele sensuri:
+`upgrade head`, `downgrade -1`, din nou `upgrade head`.
+
+Fiecare migrare rulează într-o tranzacție: dacă eșuează la jumătate, baza
+rămâne cum era înainte.
+
 ### Dezvoltare cu Tilt
 
 `scripts/local-up.sh` instalează imaginile publicate de pipeline. Pentru lucrul
@@ -194,6 +297,8 @@ scripts/local-up.sh      # le instalează la loc, cu imaginile din ghcr.io
 ```
 
 Tilt refuză să pornească dacă e conectat la alt cluster decât `k3d-licenta`.
+Baza de date nu face parte din chart, deci `tilt up` și `tilt down` nu o
+ating.
 
 ### Oprire și ștergere
 
@@ -202,6 +307,9 @@ k3d cluster stop licenta      # oprește nodurile; datele rămân
 k3d cluster start licenta     # le pornește la loc
 k3d cluster delete licenta    # șterge clusterul cu totul, inclusiv registry-ul local
 ```
+
+Datele bazei PostgreSQL stau pe discul nodului: rămân la `stop` și se pierd
+la `delete`, împreună cu Secretul care ține parola.
 
 Clusterul se oprește înainte de închiderea Docker Desktop. Repornit doar de
 Docker, nodul server poate rămâne fără API server; `stop` urmat de `start` îl
@@ -310,7 +418,7 @@ ca formă.
 | `main.tf` | versiunile cerute, provider-ele, grupul de resurse, sufixul numelor unice |
 | `network.tf` | rețeaua privată, subrețelele clusterului și bazei de date, zona DNS privată |
 | `aks.tf` | clusterul AKS: node pool-ul `system` (1–3 mașini) și node pool-ul `llm` (0–1 mașină cu placă grafică, spot) |
-| `postgres.tf` | serverul PostgreSQL fără adresă publică, extensia `vector`, baza de date `rag` |
+| `postgres.tf` | serverul PostgreSQL fără adresă publică, extensiile permise (`vector`, `unaccent`), baza de date `rag` |
 | `storage.tf` | contul de stocare pentru documente și cozile Service Bus (`ingest`, `index`, `maintenance`), fără chei de acces |
 | `keyvault.tf` | seiful de secrete și parola bazei de date, generată de Terraform |
 | `github.tf` | identitatea cu care pipeline-ul instalează în cluster, fără parolă (OIDC) |

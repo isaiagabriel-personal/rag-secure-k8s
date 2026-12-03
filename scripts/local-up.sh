@@ -35,7 +35,7 @@ MONITORING_CHART_VERSION=94.2.0
 IMAGE_TAG="${IMAGE_TAG:-$(git -C "$REPO" rev-parse origin/main)}"
 
 # --- 1. Uneltele necesare ---
-for tool in docker k3d kubectl helm git; do
+for tool in docker k3d kubectl helm git openssl; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     echo "Lipsește unealta: $tool. Vezi README, secțiunea Unelte necesare." >&2
     exit 1
@@ -88,7 +88,30 @@ helm --kube-context "$CONTEXT" upgrade --install monitoring kube-prometheus-stac
   -f "$REPO/deploy/platform/monitoring-values.yaml" \
   --wait --timeout 10m
 
-# --- 6. Aplicația ---
+# --- 6. Parola bazei de date ---
+# Namespace-ul aplicației trebuie să existe înaintea Secretului. Comanda îl
+# descrie fără să-l creeze (--dry-run=client -o yaml), iar apply îl creează
+# doar dacă lipsește; create singur ar da eroare la a doua rulare.
+kubectl --context "$CONTEXT" create namespace rag --dry-run=client -o yaml \
+  | kubectl --context "$CONTEXT" apply -f -
+# Secretul „postgres" ține parola administratorului bazei de date, sub cheia
+# „password". E creat o singură dată, cu o parolă aleatoare de 48 de caractere
+# hexazecimale; valoarea există doar în cluster. La rulările următoare e
+# păstrat: o parolă nouă nu s-ar mai potrivi cu cea cu care baza a fost creată.
+if ! kubectl --context "$CONTEXT" -n rag get secret postgres >/dev/null 2>&1; then
+  kubectl --context "$CONTEXT" -n rag create secret generic postgres \
+    --from-literal=password="$(openssl rand -hex 24)"
+fi
+
+# --- 7. Baza de date ---
+# PostgreSQL rulează în cluster doar local, deci e descris separat de chart-ul
+# aplicației. apply creează obiectele sau le aduce la forma din fișier.
+kubectl --context "$CONTEXT" apply -f "$REPO/deploy/local/postgres.yaml"
+# Așteaptă până când podul bazei trece proba de pregătire, adică până când
+# PostgreSQL acceptă conexiuni.
+kubectl --context "$CONTEXT" -n rag rollout status statefulset/postgres --timeout=3m
+
+# --- 8. Aplicația ---
 helm --kube-context "$CONTEXT" upgrade --install rag "$REPO/deploy/helm/rag" \
   --namespace rag --create-namespace \
   --set "api.image.tag=${IMAGE_TAG}" \

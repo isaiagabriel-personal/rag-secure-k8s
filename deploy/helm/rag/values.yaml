@@ -30,6 +30,24 @@ worker:
     # --set worker.image.tag=<sha>, altfel instalarea se oprește cu eroare.
     tag: ""    
     
+# Baza de date PostgreSQL la care se conectează serviciile.
+# Valorile implicite sunt cele ale clusterului local (deploy/local/postgres.yaml).
+database:
+  # Numele sau adresa serverului. „postgres" e Service-ul din același namespace.
+  host: postgres
+  # Portul serverului; 5432 e portul standard al PostgreSQL.
+  port: 5432
+  # Numele bazei de date.
+  name: rag
+  # Utilizatorul cu care rulează migrările: administratorul bazei, singurul
+  # care are voie să creeze tabele și extensii.
+  adminUser: postgres
+  # Secretul din care se citește parola lui. Secretul nu face parte din chart:
+  # există dinainte în namespace, iar aici e doar numit.
+  adminPasswordSecret:
+    name: postgres
+    key: password
+
 # Punctul de intrare în cluster la care se leagă rutele aplicației: obiectul
 # Gateway creat la instalarea proxy-ului invers (Traefik).
 gateway:
