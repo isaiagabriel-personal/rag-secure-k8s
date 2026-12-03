@@ -15,7 +15,7 @@ package "Cluster Kubernetes" {
     [api\nFastAPI\n+ InjectionGuard + OutputFilter] as API
     [worker-ocr\npymupdf, ocrmypdf,\nHiddenTextDetector] as OCR
     [worker-index\nbge-m3] as IDX
-    [llm\nOllama / vLLM\n(node pool GPU)] as LLM
+    [llm\nvLLM (rezervă: Ollama)\n(node pool GPU)] as LLM
     [Secrets Store CSI\n(Key Vault)] as CSI
   }
   package "namespace monitoring" {

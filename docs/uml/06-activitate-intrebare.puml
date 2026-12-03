@@ -26,7 +26,17 @@ if (scor > prag?) then (da)
   stop
 else (nu)
 endif
-:Embedding pentru întrebare;
+:Trimite interfeței starea
+"caut în baza de cunoștințe" (SSE);
+:Trimite modelului regulile, istoricul,
+întrebarea și unealta de căutare;
+|llm|
+:Cere un apel al uneltei,
+cu interogarea scrisă de el;
+|api|
+:Verifică apelul (unealtă cunoscută);
+bazele de căutat rămân cele din cerere;
+:Embedding pentru interogare;
 |PostgreSQL (RLS)|
 :SET LOCAL app.user_id;
 :Căutare full-text + kNN,
@@ -36,18 +46,26 @@ filtrate pe kb_id;
 :Guard pe fiecare fragment;
 :Exclude fragmentele peste prag
 (notate în audit);
-:Construiește promptul structurat
-(reguli + canary / date / întrebare);
+:Trimite interfeței stările
+"am găsit N fragmente relevante"
+și "generez răspunsul" (SSE);
+:Întoarce modelului fragmentele,
+ca rezultat al uneltei, marcate ca date;
 |llm|
-:Generează răspunsul;
+:Generează răspunsul,
+bucată cu bucată;
 |api|
-:Filtru de ieșire:
-elimină imagini și URL-uri externe,
+:Filtru de ieșire, pe fiecare bucată:
+reține ultimele zeci de caractere,
+caută imagini și URL-uri externe,
 verifică citările [n], caută canary-ul;
-if (răspunsul trece filtrul?) then (nu)
-  :Mesaj de refuz + audit "blocked_output";
+if (bucata trece filtrul?) then (nu)
+  :Oprește fluxul; mesaj de blocare
+  în locul textului afișat (SSE)
+  + audit "blocked_output";
   stop
 else (da)
+  :Trimite interfeței bucata de text (SSE);
 endif
 :Salvează messages + audit "ok";
 |Cititor (web)|

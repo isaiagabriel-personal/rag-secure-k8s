@@ -229,3 +229,9 @@ kubeconfig*
 .azure/
 .docker/
 .kube/
+
+# documentele de evaluare, descărcate cu scripts/eval-docs.sh (nu au drept de reproducere)
+tests/eval/docs/
+
+# răspunsurile modelelor la evaluare; pot cita bucăți din documente
+tests/eval/rezultate/

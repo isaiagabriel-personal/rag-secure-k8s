@@ -25,22 +25,37 @@ alt scor > prag
   A -> DB : audit(blocked_guard)
   A --> W : refuz politicos
 end
-A -> DB : SET LOCAL app.user_id; căutare full-text + kNN (kb_ids)
+A -> DB : citește istoricul conversației
+DB --> A : mesajele anterioare (doar răspunsurile finale)
+' Mesajele de stare le emite api, prin fluxul SSE al răspunsului; nu vin de la model.
+A --> W : stare (SSE): „caut în baza de cunoștințe”
+A -> L : chat(reguli + canary, istoric, întrebare, unealta de căutare)
+L --> A : apel de unealtă: caută(interogare scrisă de model)
+A -> DB : SET LOCAL app.user_id; căutare full-text + kNN\n(interogarea modelului; kb_ids din cerere)
 DB --> A : top 8 fragmente
 loop pentru fiecare fragment
   A -> G : clasifică(fragment)
   G --> A : scor (exclude dacă > prag)
 end
-A -> L : chat(prompt structurat: reguli + canary, date, întrebare)
-L --> A : răspuns brut
-A -> F : filtrează(răspuns, fragmente)
-F --> A : răspuns curat sau respins
-alt respins
-  A -> DB : audit(blocked_output)
-  A --> W : mesaj de refuz
-else acceptat
-  A -> DB : salvează mesajul; audit(ok)
-  A --> W : {answer, sources}
-  W --> U : afișează răspunsul (text) și sursele
+A --> W : stare (SSE): „am găsit N fragmente relevante”
+A --> W : stare (SSE): „generez răspunsul”
+A -> L : rezultatul uneltei: fragmentele, marcate ca date
+' Filtrul lucrează pe bucăți: api reține ultimele zeci de caractere, ca să
+' vadă întreg un link sau canary-ul, și trimite doar textul verificat.
+loop pentru fiecare bucată a răspunsului
+  L --> A : bucată de text
+  A -> F : filtrează(textul reținut, fragmente)
+  F --> A : bucată curată sau încălcare gravă
+  alt încălcare gravă
+    A -> DB : audit(blocked_output)
+    A --> W : blocare (SSE): oprește fluxul
+    W --> U : mesaj de blocare în locul textului afișat
+  else curată
+    A --> W : text (SSE)
+    W --> U : afișează textul, ca text simplu
+  end
 end
+A -> DB : salvează mesajul; audit(ok)
+A --> W : sursele (SSE)
+W --> U : afișează sursele
 @enduml

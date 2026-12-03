@@ -18,7 +18,7 @@ cloud "Microsoft Azure (West Europe)" as AZ {
     node "pod node-exporter\n(câte unul pe fiecare nod)" as PNE1
   }
   node "AKS – node pool llm\n0–1 × NC4as_T4_v3 (GPU T4, spot)" as NP2 {
-    node "pod llm (vLLM)\nvolum persistent cu modelul" as PLLM
+    node "pod llm (vLLM; rezervă: Ollama)\nvolum persistent cu modelul" as PLLM
     node "pod node-exporter" as PNE2
   }
   node "Load balancer + IP public" as LB

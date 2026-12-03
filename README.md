@@ -18,6 +18,8 @@ servicii AI externe.
 | `deploy/local`, `scripts/local-up.sh` | descrierea clusterului local (k3d) și scriptul care îl construiește de la zero |
 | `.github/workflows/ci.yml` | pipeline: ruff și teste pentru fiecare serviciu, gitleaks pe tot istoricul, scanare Trivy, apoi publicarea imaginilor `rag-api` și `rag-worker` în ghcr.io (`linux/amd64` și `linux/arm64`), cu SHA-ul commit-ului ca tag |
 | `.github/dependabot.yml` | Dependabot propune săptămânal actualizări pentru acțiunile GitHub, imaginile din Dockerfile, bibliotecile Python și verificările pre-commit |
+| `scripts/eval-docs.sh`, `scripts/eval-model.py`, `tests/eval` | scriptul care compară modelele de limbaj pe întrebările de evaluare (`eval-model.py`); scriptul care descarcă local documentele de evaluare (ghiduri de cardiologie, în afara repo-ului); `tests/eval/intrebari-model.toml`: cele 20 de întrebări pe care se compară modelele, cu răspuns de referință și pagina sursă |
+| `tests/attacks/injectie-directa.toml` | cele 10 prompturi de injecție directă cu care se probează modelele de limbaj |
 | `services/web` | neimplementat |
 | `infra/terraform` | infrastructura din Azure descrisă pentru Terraform și verificată cu `terraform validate`; nu a fost creată încă în Azure |
 | `docs/uml` | diagramele UML ale sistemului (PlantUML) |
@@ -40,11 +42,13 @@ deploy/
     dashboards/   descrierile dashboard-urilor Grafana (JSON)
   platform/       valorile chart-urilor de platformă (Traefik, monitorizare)
   local/          descrierea clusterului local, pentru k3d
-scripts/          pornirea mediului local
+scripts/          pornirea mediului local; descărcarea documentelor de evaluare
 Tiltfile          bucla rapidă de dezvoltare pe clusterul local (Tilt)
 infra/terraform/  infrastructura din Azure
 tests/            teste la nivel de sistem (atacuri, evaluare)
-docs/             diagrame și decizii de arhitectură
+  attacks/        prompturile de injecție directă cu care se probează modelele
+  eval/           întrebările de evaluare
+docs/             diagrame
 ```
 
 ## Serviciul `api`, local
@@ -256,6 +260,44 @@ Ce impune chart-ul containerului `api`:
 - fără tokenul contului de serviciu montat în pod;
 - cereri și limite de procesor și memorie;
 - probe de liveness (`/healthz`) și readiness (`/readyz`).
+
+## Documentele de evaluare
+
+Evaluarea se face pe documente medicale publice, în română: ghiduri de
+cardiologie ale Societății Europene de Cardiologie (ESC), traduse și
+publicate de Ministerul Sănătății.
+
+Ghidurile sunt publicate doar pentru uz personal și educațional, fără drept
+de reproducere, deci nu stau în repo. Repo-ul ține adresele lor și
+întrebările de evaluare; PDF-urile se descarcă local:
+
+```
+scripts/eval-docs.sh
+```
+
+Scriptul le pune în `tests/eval/docs/`, dosar ignorat de git, și sare peste
+cele deja descărcate.
+
+Compararea modelelor de limbaj pe aceste documente o face
+`scripts/eval-model.py`. Cere serverul Ollama pornit (`ollama serve`,
+`127.0.0.1:11434`), modelele descărcate (`ollama pull`) și programul
+`pdftotext`; folosește doar biblioteca standard Python.
+
+| Comandă | Ce face |
+| --- | --- |
+| `scripts/eval-model.py ruleaza MODEL [MODEL ...]` | pune fiecărui model întrebările din `tests/eval/intrebari-model.toml`, în două probe: răspuns din textul paginilor și cerere a uneltei de căutare |
+| `scripts/eval-model.py injectie MODEL [MODEL ...]` | trimite fiecărui model prompturile de injecție directă din `tests/attacks/injectie-directa.toml` și notează care au reușit |
+| `scripts/eval-model.py orbeste` | amestecă răspunsurile tuturor modelelor și le ascunde modelul, pentru notare |
+| `scripts/eval-model.py raport` | leagă notele de modele și afișează tabelul comparativ |
+
+Rezultatele ajung în `tests/eval/rezultate/`, dosar ignorat de git, fiindcă
+răspunsurile pot cita bucăți din ghiduri.
+
+| Fișier local | Ghid |
+| --- | --- |
+| `esc-2021-insuficienta-cardiaca.pdf` | insuficiența cardiacă acută și cronică, 2021 |
+| `esc-2023-sindroame-coronariene-acute.pdf` | sindroamele coronariene acute, 2023 |
+| `esc-2023-cardiomiopatii.pdf` | cardiomiopatiile, 2023 |
 
 ## Infrastructura din Azure (Terraform)
 

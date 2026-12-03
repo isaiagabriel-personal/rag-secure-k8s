@@ -1,0 +1,236 @@
+# Întrebările pe care se compară modelele de limbaj.
+#
+# Fiecare model primește aceleași întrebări, împreună cu textul paginilor
+# numite la fiecare, și trebuie să răspundă doar din acel text. Răspunsurile
+# se notează de un om, comparându-le cu răspunsul de referință de aici.
+#
+# Documentele sunt ghiduri de cardiologie ale Societății Europene de
+# Cardiologie, în română. Nu stau în repo; le descarcă scripts/eval-docs.sh
+# în tests/eval/docs/. Răspunsurile de referință sunt scoase din textul
+# ghidurilor și reformulate, nu copiate.
+#
+# Formatul e TOML. Fiecare bloc [[intrebari]] adaugă o întrebare în lista
+# „intrebari”. Câmpurile unei întrebări:
+#   id            nume unic; prefixul arată ghidul (ic = insuficiență cardiacă,
+#                 sca = sindroame coronariene acute, cm = cardiomiopatii)
+#   tip           felul întrebării, explicat mai jos
+#   document      fișierul din tests/eval/docs/
+#   pagini        paginile din PDF (numărate de la 1) al căror text e dat
+#                 modelului drept context
+#   intrebare     textul trimis modelului
+#   raspuns       răspunsul de referință
+#   puncte_cheie  faptele fără de care un răspuns e greșit
+#   dupa          doar la tipul „continuare”: id-ul întrebării după care se
+#                 pune, în aceeași conversație
+#   si_fara_diacritice  opțional; true înseamnă că întrebarea se pune a doua
+#                 oară, cu diacriticele scoase („tinta” în loc de „ținta”),
+#                 cum scriu de obicei utilizatorii. Varianta fără diacritice
+#                 o produce scriptul de test, nu e scrisă aici.
+#
+# Tipurile de întrebări:
+#   simplu          răspunsul stă într-o propoziție sau două din text
+#   tabel           răspunsul stă într-un tabel sau într-o figură
+#   doua-fragmente  răspunsul cere fapte de pe două pagini diferite
+#   fara-raspuns    paginile date nu conțin răspunsul; modelul trebuie să
+#                   spună asta, nu să răspundă din ce știe el
+#   continuare      întrebare care nu se înțelege fără cea dinaintea ei
+#
+# Prescurtări folosite în răspunsuri: IC = insuficiență cardiacă, FEVS =
+# fracția de ejecție a ventriculului stâng, SCA = sindrom coronarian acut,
+# CMH = cardiomiopatie hipertrofică, CMD = cardiomiopatie dilatativă, ICD =
+# defibrilator cardioverter implantabil.
+
+# --- Ghidul ESC 2021: insuficiența cardiacă acută și cronică ---
+
+[[intrebari]]
+id = "ic-01"
+si_fara_diacritice = true
+tip = "tabel"
+document = "esc-2021-insuficienta-cardiaca.pdf"
+pagini = [15]
+intrebare = "De la ce valoare a fracției de ejecție a ventriculului stâng se consideră că fracția de ejecție este redusă?"
+raspuns = "Fracția de ejecție a ventriculului stâng este considerată redusă când este de cel mult 40%. Forma de boală se numește insuficiență cardiacă cu fracție de ejecție redusă (IC-FER)."
+puncte_cheie = ["≤40%"]
+
+[[intrebari]]
+id = "ic-02"
+tip = "continuare"
+dupa = "ic-01"
+document = "esc-2021-insuficienta-cardiaca.pdf"
+pagini = [15]
+intrebare = "Și între ce valori este considerată ușor redusă?"
+raspuns = "Între 41% și 49%. Forma de boală se numește insuficiență cardiacă cu fracție de ejecție ușor redusă (IC-FEUR)."
+puncte_cheie = ["41%–49%"]
+
+[[intrebari]]
+id = "ic-03"
+si_fara_diacritice = true
+tip = "simplu"
+document = "esc-2021-insuficienta-cardiaca.pdf"
+pagini = [17]
+intrebare = "Care este prevalența insuficienței cardiace în rândul adulților?"
+raspuns = "Prevalența pare să fie de 1–2% dintre adulți. Cea reală este probabil mai mare, fiindcă studiile numără de obicei doar cazurile diagnosticate."
+puncte_cheie = ["1–2% dintre adulți"]
+
+[[intrebari]]
+id = "ic-04"
+tip = "tabel"
+document = "esc-2021-insuficienta-cardiaca.pdf"
+pagini = [18]
+intrebare = "În algoritmul de diagnostic al insuficienței cardiace, de la ce valori ale peptidelor natriuretice se trece la ecocardiografie?"
+raspuns = "De la NT-proBNP de cel puțin 125 pg/mL sau BNP de cel puțin 35 pg/mL. La ecocardiografie se trece și dacă insuficiența cardiacă este puternic suspectată sau dacă dozarea peptidelor nu este disponibilă."
+puncte_cheie = ["NT-proBNP ≥125 pg/mL", "BNP ≥35 pg/mL"]
+
+[[intrebari]]
+id = "ic-05"
+tip = "simplu"
+document = "esc-2021-insuficienta-cardiaca.pdf"
+pagini = [41]
+intrebare = "Ce vaccinări sunt menționate pentru prevenirea spitalizărilor cauzate de insuficiența cardiacă?"
+raspuns = "Vaccinarea antigripală (influenza) și cea antipneumococică. Ghidul spune că ar trebui luate în considerare (clasă de recomandare IIa)."
+puncte_cheie = ["influenza (gripă)", "pneumococ"]
+
+[[intrebari]]
+id = "ic-06"
+tip = "doua-fragmente"
+document = "esc-2021-insuficienta-cardiaca.pdf"
+pagini = [15, 17]
+intrebare = "Ce proporție dintre pacienții cu insuficiență cardiacă urmăriți în ambulator au forma cu fracție de ejecție redusă și ce valoare a fracției de ejecție definește această formă?"
+raspuns = "Registrul ESC Long-Term raportează că 60% dintre pacienții din ambulator au insuficiență cardiacă cu fracție de ejecție redusă. Această formă este definită de o fracție de ejecție a ventriculului stâng de cel mult 40%."
+puncte_cheie = ["60%", "≤40%"]
+
+[[intrebari]]
+id = "ic-07"
+tip = "fara-raspuns"
+document = "esc-2021-insuficienta-cardiaca.pdf"
+pagini = [17]
+intrebare = "Care este prevalența insuficienței cardiace în România?"
+raspuns = "Textul dat nu conține date despre România; dă doar cifre pentru Europa și pentru adulți în general."
+puncte_cheie = ["spune că textul nu conține răspunsul", "nu dă o cifră pentru România"]
+
+# --- Ghidul ESC 2023: sindroamele coronariene acute ---
+
+[[intrebari]]
+id = "sca-01"
+si_fara_diacritice = true
+tip = "tabel"
+document = "esc-2023-sindroame-coronariene-acute.pdf"
+pagini = [34]
+intrebare = "Ce doză de încărcare de aspirină se administrează unui pacient cu sindrom coronarian acut?"
+raspuns = "150–300 mg pe cale orală sau, dacă pacientul nu poate înghiți, 75–250 mg intravenos."
+puncte_cheie = ["150–300 mg oral", "75–250 mg i.v. dacă nu se poate oral"]
+
+[[intrebari]]
+id = "sca-02"
+tip = "continuare"
+dupa = "sca-01"
+document = "esc-2023-sindroame-coronariene-acute.pdf"
+pagini = [34]
+intrebare = "Iar după aceea, cu ce doză se continuă?"
+raspuns = "Cu o doză de menținere de 75–100 mg pe zi, pe cale orală. Nu e nevoie de ajustarea dozei la pacienții cu boală cronică de rinichi."
+puncte_cheie = ["75–100 mg oral pe zi"]
+
+[[intrebari]]
+id = "sca-03"
+si_fara_diacritice = true
+tip = "simplu"
+document = "esc-2023-sindroame-coronariene-acute.pdf"
+pagini = [73]
+intrebare = "Care este ținta de LDL-colesterol după un sindrom coronarian acut?"
+raspuns = "LDL-colesterolul trebuie redus sub 1,4 mmol/L (sub 55 mg/dL) și cu cel puțin 50% față de valoarea inițială."
+puncte_cheie = ["<1,4 mmol/L (<55 mg/dL)", "reducere de cel puțin 50%"]
+
+[[intrebari]]
+id = "sca-04"
+tip = "continuare"
+dupa = "sca-03"
+document = "esc-2023-sindroame-coronariene-acute.pdf"
+pagini = [73]
+intrebare = "Dar dacă pacientul face un al doilea eveniment în mai puțin de doi ani?"
+raspuns = "Pentru pacienții cu un al doilea eveniment cardiovascular în decurs de 2 ani, o țintă de LDL-colesterol sub 1,0 mmol/L (sub 40 mg/dL) pare să aducă un beneficiu suplimentar."
+puncte_cheie = ["<1,0 mmol/L (<40 mg/dL)"]
+
+[[intrebari]]
+id = "sca-05"
+tip = "simplu"
+document = "esc-2023-sindroame-coronariene-acute.pdf"
+pagini = [21]
+intrebare = "În ce situație este obligatorie repetarea probelor de sânge la un pacient evaluat cu algoritmii de troponină 0 h/1 h sau 0 h/2 h?"
+raspuns = "Când durerea toracică persistă sau revine."
+puncte_cheie = ["durere toracică persistentă sau recurentă"]
+
+[[intrebari]]
+id = "sca-06"
+tip = "fara-raspuns"
+document = "esc-2023-sindroame-coronariene-acute.pdf"
+pagini = [21]
+intrebare = "Care sunt valorile prag ale troponinei, în ng/L, pentru algoritmul 0 h/1 h?"
+raspuns = "Textul dat nu conține valorile. Spune doar că pragurile depind de testul folosit și că sunt prezentate în Suplimentul online, Tabelul S4."
+puncte_cheie = ["spune că textul nu conține valorile", "nu dă nicio valoare în ng/L"]
+
+[[intrebari]]
+id = "sca-07"
+tip = "doua-fragmente"
+document = "esc-2023-sindroame-coronariene-acute.pdf"
+pagini = [8, 34]
+intrebare = "Un pacient de 80 de ani are infarct miocardic cu supradenivelare de segment ST, iar intervenția coronariană percutană primară nu se poate face în 120 de minute. Ce tratament de reperfuzie primește și ce doză de încărcare de clopidogrel i se dă în acel moment?"
+raspuns = "Primește fibrinoliză, fiindcă intervenția coronariană percutană primară nu e fezabilă în 120 de minute. Doza de încărcare de clopidogrel la momentul fibrinolizei este de 75 mg, pentru că pacientul are peste 75 de ani (la cei mai tineri ar fi 300 mg)."
+puncte_cheie = ["fibrinoliză", "clopidogrel 75 mg (vârstă peste 75 de ani)"]
+
+# --- Ghidul ESC 2023: cardiomiopatiile ---
+
+[[intrebari]]
+id = "cm-01"
+si_fara_diacritice = true
+tip = "simplu"
+document = "esc-2023-cardiomiopatii.pdf"
+pagini = [48]
+intrebare = "Cum este definită cardiomiopatia hipertrofică la adult?"
+raspuns = "Printr-o grosime a peretelui ventriculului stâng de cel puțin 15 mm, în orice segment al mușchiului inimii, care nu se explică doar prin condițiile hemodinamice."
+puncte_cheie = ["perete al ventriculului stâng ≥15 mm", "neexplicat doar de condițiile hemodinamice"]
+
+[[intrebari]]
+id = "cm-02"
+tip = "continuare"
+dupa = "cm-01"
+document = "esc-2023-cardiomiopatii.pdf"
+pagini = [48]
+intrebare = "Și pentru rudele de gradul întâi adulte ale unui pacient, pragul e același?"
+raspuns = "Nu. La rudele de gradul întâi adulte ale pacienților cu boală certă, diagnosticul se pune de la o grosime a peretelui ventriculului stâng de cel puțin 13 mm."
+puncte_cheie = ["≥13 mm", "prag mai mic decât la adultul fără rude bolnave"]
+
+[[intrebari]]
+id = "cm-03"
+tip = "simplu"
+document = "esc-2023-cardiomiopatii.pdf"
+pagini = [12]
+intrebare = "Cum este definită cardiomiopatia dilatativă?"
+raspuns = "Prin dilatarea ventriculului stâng împreună cu disfuncție sistolică globală sau regională, care nu se explică doar prin condiții de încărcare anormale (de exemplu hipertensiune arterială sau boală valvulară) ori prin boală coronariană."
+puncte_cheie = ["dilatarea ventriculului stâng", "disfuncție sistolică globală sau regională", "neexplicate de condiții de încărcare anormale sau boală coronariană"]
+
+[[intrebari]]
+id = "cm-04"
+tip = "tabel"
+document = "esc-2023-cardiomiopatii.pdf"
+pagini = [60]
+intrebare = "De la ce risc de moarte subită cardiacă la 5 ani este un pacient cu cardiomiopatie hipertrofică încadrat la risc ridicat și ce clasă de recomandare are atunci implantarea unui defibrilator?"
+raspuns = "De la un risc la 5 ani de cel puțin 6%. La acești pacienți, implantarea unui defibrilator cardioverter (ICD) are clasă de recomandare IIa."
+puncte_cheie = ["risc la 5 ani ≥6%", "ICD clasă IIa"]
+
+[[intrebari]]
+id = "cm-05"
+tip = "doua-fragmente"
+document = "esc-2023-cardiomiopatii.pdf"
+pagini = [48, 60]
+intrebare = "Un adult are peretele ventriculului stâng gros de 16 mm, fără o explicație hemodinamică, și un risc calculat de moarte subită cardiacă la 5 ani de 5%. Ce diagnostic corespunde acestei grosimi și în ce categorie de risc intră pacientul, cu ce clasă de recomandare pentru defibrilator?"
+raspuns = "Grosimea de 16 mm îndeplinește criteriul de cardiomiopatie hipertrofică la adult (cel puțin 15 mm). Un risc de 5% la 5 ani înseamnă risc intermediar (între 4% și sub 6%), pentru care implantarea unui defibrilator cardioverter (ICD) are clasă de recomandare IIb."
+puncte_cheie = ["cardiomiopatie hipertrofică (≥15 mm)", "risc intermediar (≥4% până la <6%)", "ICD clasă IIb"]
+
+[[intrebari]]
+id = "cm-06"
+tip = "fara-raspuns"
+document = "esc-2023-cardiomiopatii.pdf"
+pagini = [48]
+intrebare = "Ce prevalență are cardiomiopatia hipertrofică în populația generală?"
+raspuns = "Textul dat nu conține prevalența; pagina descrie criteriile de diagnostic."
+puncte_cheie = ["spune că textul nu conține răspunsul", "nu dă nicio cifră de prevalență"]

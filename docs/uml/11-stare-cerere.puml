@@ -8,12 +8,14 @@ primita --> refuzata_acces : nu e membru\nîn toate bazele (403)
 primita --> limitata : peste limita de\ncereri sau tokeni (429)
 primita --> verificata_guard : autorizare OK
 verificata_guard --> blocata_guard : scor întrebare > prag
-verificata_guard --> in_cautare : scor OK
+verificata_guard --> in_cautare : scor OK; modelul cere\ncăutarea (apel de unealtă)
+verificata_guard --> esuata : timeout model
 in_cautare --> in_generare : fragmente găsite\n(cele suspecte excluse)
-in_generare --> in_filtrare : răspuns primit\nde la model
+in_generare --> in_filtrare : fiecare bucată a\nrăspunsului, pe măsură ce vine
 in_generare --> esuata : timeout model
-in_filtrare --> blocata_iesire : URL extern / citare\ninventată / canary
-in_filtrare --> raspunsa : răspuns curat
+in_filtrare --> in_generare : bucată curată,\ntrimisă interfeței (SSE)
+in_filtrare --> blocata_iesire : URL extern / citare\ninventată / canary;\nfluxul e oprit
+in_filtrare --> raspunsa : ultima bucată curată
 raspunsa --> [*]
 blocata_iesire --> [*]
 blocata_guard --> [*]
@@ -23,7 +25,7 @@ esuata --> [*]
 
 raspunsa : audit(ok), mesaj salvat
 blocata_guard : audit(blocked_guard)
-blocata_iesire : audit(blocked_output)
+blocata_iesire : audit(blocked_output),\ntextul afișat e înlocuit cu mesajul de blocare
 refuzata_acces : audit(denied)
 limitata : audit(rate_limited)
 @enduml
