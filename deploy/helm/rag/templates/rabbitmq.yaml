@@ -80,7 +80,7 @@ spec:
       # Podul nu vorbește cu API-ul Kubernetes, deci nu primește token.
       automountServiceAccountToken: false
       securityContext:
-        # Volumul e montat cu grupul 101, ca procesul să poată scrie în el.
+        # Volumele sunt montate cu grupul 101, ca procesul să poată scrie în ele.
         fsGroup: 101
       containers:
         - name: rabbitmq
@@ -105,10 +105,19 @@ spec:
                   name: {{ .Values.rabbitmq.passwordSecret.name }}
                   key: {{ .Values.rabbitmq.passwordSecret.key }}
           volumeMounts:
-            # Discul pe care RabbitMQ ține cozile și mesajele; rămâne între
-            # reporniri.
-            - name: data
+            # Dosarul personal al utilizatorului rabbitmq. Aici își scrie
+            # RabbitMQ, la fiecare pornire a podului, un fișier cu o cheie
+            # internă (.erlang.cookie), pe care îl acceptă doar dacă îl poate
+            # citi numai proprietarul. De aceea dosarul nu stă pe discul
+            # persistent: la montarea aceluia, Kubernetes dă grupului drept de
+            # citire pe toate fișierele (fsGroup), iar RabbitMQ ar refuza să
+            # pornească a doua oară.
+            - name: home
               mountPath: /var/lib/rabbitmq
+            # Discul pe care RabbitMQ ține cozile și mesajele; rămâne între
+            # reporniri. E montat în subdosarul în care RabbitMQ își scrie datele.
+            - name: data
+              mountPath: /var/lib/rabbitmq/mnesia
             # Fișierul de setări din ConfigMap, pus lângă cel din imagine.
             # subPath montează un singur fișier, fără să acopere dosarul.
             - name: config
@@ -133,7 +142,7 @@ spec:
             # Lasă timp pornirii, care durează în jur de 15 secunde.
             initialDelaySeconds: 30
             periodSeconds: 10
-          # Aceleași restricții ca la serviciile aplicației.
+          # Restricțiile de securitate ale containerului.
           securityContext:
             # Refuză pornirea dacă procesul ar rula ca root (UID 0).
             runAsNonRoot: true
@@ -166,7 +175,9 @@ spec:
         - name: config
           configMap:
             name: rabbitmq-config
-        # Dosar gol, creat odată cu podul și șters odată cu el.
+        # Dosare goale, create odată cu podul și șterse odată cu el.
+        - name: home
+          emptyDir: {}
         - name: tmp
           emptyDir: {}
   # Cererea de volum, scrisă ca șablon: StatefulSet-ul creează una pentru pod,

@@ -4,7 +4,7 @@
 Modelele rulează pe calculator, prin Ollama (http://127.0.0.1:11434, portul
 standard al lui Ollama). Scriptul nu trimite nimic în afara calculatorului.
 
-Are trei comenzi:
+Are patru comenzi:
 
   scripts/eval-model.py ruleaza MODEL [MODEL ...]
       Pune fiecărui model toate întrebările și salvează răspunsurile și timpii

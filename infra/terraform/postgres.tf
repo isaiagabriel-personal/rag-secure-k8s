@@ -29,8 +29,7 @@ resource "azurerm_postgresql_flexible_server" "main" {
   # Câte zile se păstrează copiile de siguranță automate (minimul).
   backup_retention_days = 7
 
-  # Contul de administrator. Serviciile aplicației vor folosi un rol
-  # separat, cu drepturi mai mici, creat de migrările bazei de date.
+  # Contul de administrator al serverului; cu el rulează migrările.
   administrator_login    = "pgadmin"
   administrator_password = random_password.postgres.result
 

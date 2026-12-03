@@ -12,8 +12,8 @@
 #   Service      adresa stabilă la care serviciile găsesc stocarea: azurite:10000
 #   StatefulSet  podul cu Azurite și discul lui
 #
-# Numele contului de stocare și cheia lui vin din Secretul „azurite", creat de
-# scripts/local-up.sh înaintea acestui fișier.
+# Numele contului de stocare și cheia lui vin din Secretul „azurite", care
+# trebuie să existe în namespace înainte de aplicarea acestui fișier.
 #
 # Aplicare (o face scripts/local-up.sh):
 #   kubectl --context k3d-licenta apply -f deploy/local/azurite.yaml
@@ -109,12 +109,12 @@ spec:
               port: blob
             initialDelaySeconds: 15
             periodSeconds: 10
-          # Aceleași restricții ca la serviciile aplicației.
+          # Restricțiile de securitate ale containerului.
           securityContext:
             # Refuză pornirea dacă procesul ar rula ca root (UID 0).
             runAsNonRoot: true
-            # Imaginea nu are un utilizator propriu fără drepturi, deci se
-            # folosește același număr ca la serviciile aplicației.
+            # Imaginea nu are un utilizator propriu fără drepturi, deci procesul
+            # primește un număr de utilizator ales aici, diferit de 0 (root).
             runAsUser: 10001
             runAsGroup: 10001
             # Sistemul de fișiere al containerului e doar pentru citire; se

@@ -219,7 +219,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# secrete si stare locala
+# secrete și stare locală
 .env
 *.pem
 *.key

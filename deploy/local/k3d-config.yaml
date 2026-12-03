@@ -40,7 +40,7 @@ ports:
 
 # Un registry de imagini pornit odată cu clusterul, ca un container în plus.
 # În el ajung doar imaginile construite pe calculator în timpul dezvoltării
-# (vezi Tiltfile); imaginile publicate se descarcă în continuare din ghcr.io.
+# cu Tilt; imaginile publicate se descarcă în continuare din ghcr.io.
 # Nu are autentificare, de aceea e publicat doar pe adresa locală.
 registries:
   create:

@@ -103,10 +103,10 @@ spec:
           resources:
             # Garantat: schedulerul pune podul doar pe un nod care are atât liber.
             requests:
-              # 50 de miimi de nucleu. Aceeași valoare ca la api, până când
-              # consumul real al serviciului e măsurat în cluster.
+              # 50 de miimi de nucleu: valoare de pornire, până când consumul
+              # real al serviciului e măsurat în cluster.
               cpu: 50m
-              # Aceeași valoare ca la api, din același motiv.
+              # Valoare de pornire, până când consumul real e măsurat.
               memory: 64Mi
             # Plafon: cât are voie cel mult.
             limits:

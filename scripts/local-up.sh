@@ -113,7 +113,7 @@ kubectl --context "$CONTEXT" -n rag rollout status statefulset/postgres --timeou
 
 # --- 8. Stocarea de fișiere ---
 # Secretul „azurite" ține datele contului de stocare local, generate o singură
-# dată, la fel ca parola bazei de date. Are două chei:
+# dată; un Secret existent e păstrat. Are două chei:
 #   accounts           „nume:cheie", forma în care Azurite își primește contul
 #   connection-string  aceleași date plus adresa, forma în care le citesc
 #                      serviciile aplicației
@@ -132,15 +132,18 @@ kubectl --context "$CONTEXT" apply -f "$REPO/deploy/local/azurite.yaml"
 kubectl --context "$CONTEXT" -n rag rollout status statefulset/azurite --timeout=3m
 
 # --- 9. Parola cozii de mesaje ---
-# RabbitMQ e pornit de chart-ul aplicației, la pasul următor, dar parola lui
-# trebuie să existe dinainte. Secretul „rabbitmq" o ține sub cheia „password";
-# e creat o singură dată, ca și celelalte.
+# RabbitMQ e pornit de chart-ul aplicației, dar parola lui trebuie să existe
+# înaintea instalării chart-ului. Secretul „rabbitmq" o ține sub cheia
+# „password"; e creat o singură dată, iar unul existent e păstrat.
 if ! kubectl --context "$CONTEXT" -n rag get secret rabbitmq >/dev/null 2>&1; then
   kubectl --context "$CONTEXT" -n rag create secret generic rabbitmq \
     --from-literal=password="$(openssl rand -hex 24)"
 fi
 
 # --- 10. Aplicația ---
+# Chart-ul aplicației rulează întâi migrările bazei de date, apoi pornește
+# RabbitMQ, api și worker. Dacă migrările eșuează, instalarea se oprește.
+# --wait așteaptă până când toate podurile trec probele de pregătire.
 helm --kube-context "$CONTEXT" upgrade --install rag "$REPO/deploy/helm/rag" \
   --namespace rag --create-namespace \
   --set "api.image.tag=${IMAGE_TAG}" \

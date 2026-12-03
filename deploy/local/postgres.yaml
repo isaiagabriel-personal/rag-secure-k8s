@@ -10,7 +10,7 @@
 #   StatefulSet  podul cu PostgreSQL și discul lui
 #
 # Parola administratorului vine din Secretul „postgres", cheia „password",
-# creat de scripts/local-up.sh înaintea acestui fișier.
+# care trebuie să existe în namespace înainte de aplicarea acestui fișier.
 #
 # Aplicare (o face scripts/local-up.sh):
 #   kubectl --context k3d-licenta apply -f deploy/local/postgres.yaml
@@ -108,7 +108,7 @@ spec:
             # Lasă timp primei porniri, care creează fișierele bazei.
             initialDelaySeconds: 30
             periodSeconds: 10
-          # Aceleași restricții ca la serviciile aplicației.
+          # Restricțiile de securitate ale containerului.
           securityContext:
             # Refuză pornirea dacă procesul ar rula ca root (UID 0).
             runAsNonRoot: true

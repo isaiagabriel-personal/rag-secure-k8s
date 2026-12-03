@@ -72,7 +72,8 @@ def upgrade() -> None:
                 REFERENCES documents (id, kb_id) ON DELETE CASCADE,
             -- Același fișier nu poate fi urcat de două ori în același document.
             UNIQUE (document_id, sha256),
-            -- Pentru cheile străine din pages și, mai târziu, din chunks.
+            -- Perechea (id, kb_id) declarată unică, ca alte tabele să poată
+            -- arăta spre ea cu o cheie străină din două coloane.
             UNIQUE (id, kb_id)
         )
         """

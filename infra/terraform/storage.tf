@@ -2,9 +2,6 @@
 #
 # Contul de stocare ține fișierele urcate de utilizatori (Blob Storage).
 # Accesul se face doar cu identități Azure; cheile de acces sunt dezactivate.
-#
-# Cozile de mesaje nu sunt resurse Azure: sunt ținute de RabbitMQ, care
-# rulează în cluster și e descris în chart-ul aplicației (deploy/helm/rag).
 
 resource "azurerm_storage_account" "main" {
   # Unic în Azure; doar litere mici și cifre, cel mult 24 de caractere.

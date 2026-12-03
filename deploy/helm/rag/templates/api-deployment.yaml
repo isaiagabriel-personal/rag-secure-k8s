@@ -75,8 +75,9 @@ spec:
             httpGet:
               path: /readyz
               port: http
-            # Aceeași așteptare inițială ca la liveness, din același motiv.
-            # Un pod nou începe să primească cereri abia după acest interval.
+            # Câte secunde trec de la pornirea containerului până la prima
+            # verificare. Un pod nou începe să primească cereri abia după acest
+            # interval.
             initialDelaySeconds: 10
             # Mai des decât liveness: un pod care nu poate servi trebuie scos repede.
             periodSeconds: 5

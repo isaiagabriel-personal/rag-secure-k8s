@@ -56,16 +56,24 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.database.adminPasswordSecret.name }}
                   key: {{ .Values.database.adminPasswordSecret.key }}
-          # Aceleași restricții ca la serviciul api.
+          # Restricțiile de securitate ale containerului.
           securityContext:
+            # Refuză pornirea dacă procesul ar rula ca root (UID 0).
             runAsNonRoot: true
+            # Utilizatorul sub care rulează procesul; cel creat în imagine.
             runAsUser: 10001
+            # Sistemul de fișiere al containerului e doar pentru citire.
             readOnlyRootFilesystem: true
+            # Procesul nu poate obține mai multe drepturi decât are la pornire.
             allowPrivilegeEscalation: false
+            # Scoate toate capabilitățile Linux (bucăți din puterile lui root).
             capabilities:
               drop: ["ALL"]
+            # Filtrul standard de apeluri de sistem.
             seccompProfile:
               type: RuntimeDefault
+          # Cât procesor și câtă memorie primește containerul: „requests" e
+          # garantat, „limits" e plafonul.
           resources:
             requests:
               cpu: 50m

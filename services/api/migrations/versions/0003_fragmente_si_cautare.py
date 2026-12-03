@@ -26,8 +26,8 @@ depends_on = None
 
 def upgrade() -> None:
     """Aplică schimbarea."""
-    # O extensie adaugă bazei tipuri și funcții noi. Ambele vin odată cu
-    # imaginea pgvector/pgvector; aici doar sunt pornite în această bază.
+    # O extensie adaugă bazei tipuri și funcții noi. Amândouă trebuie să fie
+    # deja instalate pe server; aici sunt doar pornite în această bază.
     op.execute("CREATE EXTENSION vector")
     op.execute("CREATE EXTENSION unaccent")
 

@@ -36,8 +36,7 @@ updates:
     schedule:
       interval: weekly
 
-  # Aceleași două verificări pentru serviciul worker: imaginile din
-  # Dockerfile și bibliotecile Python.
+  # Serviciul worker: imaginile din Dockerfile și bibliotecile Python.
   - package-ecosystem: docker
     directory: /services/worker
     schedule:

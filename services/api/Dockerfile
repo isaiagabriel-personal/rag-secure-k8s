@@ -12,7 +12,7 @@
 # Când sunt date amândouă, Docker folosește digest-ul; tag-ul e doar informativ.
 FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b AS builder
 # Ia programul uv din imaginea lui oficială, în loc să-l instaleze cu pip.
-# Versiune și digest fixe, din același motiv ca la imaginea de bază.
+# Versiune și digest fixe, ca același nume să însemne mereu același program.
 COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f /uv /usr/local/bin/uv
 # Folderul de lucru din imagine; comenzile următoare rulează aici.
 WORKDIR /app
