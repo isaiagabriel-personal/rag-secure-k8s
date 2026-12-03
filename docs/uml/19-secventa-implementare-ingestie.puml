@@ -10,7 +10,7 @@ participant "api\nDocumentService" as A
 participant "KnowledgeBaseService" as K
 database "PostgreSQL" as DB
 participant "AzureBlobStore" as B
-participant "ServiceBusQueue" as Q
+participant "RabbitMqQueue" as Q
 participant "worker-ocr\nOcrWorker" as O
 participant "TesseractOcr /\npymupdf" as T
 participant "HiddenTextDetector" as H

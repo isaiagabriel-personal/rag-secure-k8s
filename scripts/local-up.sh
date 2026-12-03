@@ -111,7 +111,36 @@ kubectl --context "$CONTEXT" apply -f "$REPO/deploy/local/postgres.yaml"
 # PostgreSQL acceptă conexiuni.
 kubectl --context "$CONTEXT" -n rag rollout status statefulset/postgres --timeout=3m
 
-# --- 8. Aplicația ---
+# --- 8. Stocarea de fișiere ---
+# Secretul „azurite" ține datele contului de stocare local, generate o singură
+# dată, la fel ca parola bazei de date. Are două chei:
+#   accounts           „nume:cheie", forma în care Azurite își primește contul
+#   connection-string  aceleași date plus adresa, forma în care le citesc
+#                      serviciile aplicației
+if ! kubectl --context "$CONTEXT" -n rag get secret azurite >/dev/null 2>&1; then
+  # Numele contului de stocare local.
+  STORAGE_ACCOUNT=raglocal
+  # Cheia contului: 32 de octeți aleatori, scriși în base64, forma cerută de
+  # protocolul Azure Storage.
+  STORAGE_KEY="$(openssl rand -base64 32)"
+  kubectl --context "$CONTEXT" -n rag create secret generic azurite \
+    --from-literal=accounts="${STORAGE_ACCOUNT}:${STORAGE_KEY}" \
+    --from-literal=connection-string="DefaultEndpointsProtocol=http;AccountName=${STORAGE_ACCOUNT};AccountKey=${STORAGE_KEY};BlobEndpoint=http://azurite:10000/${STORAGE_ACCOUNT};"
+fi
+# Azurite, emulatorul de Azure Blob Storage, rulează doar local.
+kubectl --context "$CONTEXT" apply -f "$REPO/deploy/local/azurite.yaml"
+kubectl --context "$CONTEXT" -n rag rollout status statefulset/azurite --timeout=3m
+
+# --- 9. Parola cozii de mesaje ---
+# RabbitMQ e pornit de chart-ul aplicației, la pasul următor, dar parola lui
+# trebuie să existe dinainte. Secretul „rabbitmq" o ține sub cheia „password";
+# e creat o singură dată, ca și celelalte.
+if ! kubectl --context "$CONTEXT" -n rag get secret rabbitmq >/dev/null 2>&1; then
+  kubectl --context "$CONTEXT" -n rag create secret generic rabbitmq \
+    --from-literal=password="$(openssl rand -hex 24)"
+fi
+
+# --- 10. Aplicația ---
 helm --kube-context "$CONTEXT" upgrade --install rag "$REPO/deploy/helm/rag" \
   --namespace rag --create-namespace \
   --set "api.image.tag=${IMAGE_TAG}" \

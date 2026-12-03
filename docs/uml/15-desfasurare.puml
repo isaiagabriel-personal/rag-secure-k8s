@@ -14,6 +14,7 @@ cloud "Microsoft Azure (West Europe)" as AZ {
     node "pod worker-ocr ×0–10" as POCR
     node "pod worker-index ×0–10" as PIDX
     node "pod Traefik" as PING
+    queue "pod RabbitMQ\n(cozile ingest, index, maintenance;\nvolum persistent)" as SB
     node "namespace monitoring:\npoduri Prometheus, Grafana,\nPrometheus Operator, kube-state-metrics" as PMON
     node "pod node-exporter\n(câte unul pe fiecare nod)" as PNE1
   }
@@ -24,7 +25,6 @@ cloud "Microsoft Azure (West Europe)" as AZ {
   node "Load balancer + IP public" as LB
   database "PostgreSQL Flexible Server B1ms\n(acces doar din rețeaua clusterului)" as PG
   storage "Storage account\n(container documents, tfstate)" as BLOB
-  queue "Service Bus Basic" as SB
   node "Key Vault" as KV
   node "Managed Identity\n(Workload Identity, OIDC)" as MI
 }
@@ -36,9 +36,9 @@ cloud "GitHub" as GH {
 
 node "Laptop de dezvoltare (macOS)" as DEV {
   node "k3d (k3s în Docker)" as K3D {
-    node "aceleași poduri, aceeași imagine\n(varianta linux/arm64),\nacelași chart Helm" as PL
+    node "aceleași poduri (inclusiv RabbitMQ),\naceeași imagine (varianta linux/arm64),\nacelași chart Helm" as PL
     database "pgvector/pgvector" as PGL
-    node "Azurite + emulator Service Bus" as EMU
+    node "Azurite\n(emulator de Blob Storage)" as EMU
   }
   node "Ollama (Metal)" as OLL
   node "registry local de imagini\n(container, 127.0.0.1:5001)" as LREG

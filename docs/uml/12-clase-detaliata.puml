@@ -86,14 +86,14 @@ package "Furnizori (interfețe)" {
   class BgeM3Embeddings
   class PgvectorStore
   class AzureBlobStore
-  class ServiceBusQueue
+  class RabbitMqQueue
   class TesseractOcr
   OllamaProvider ..|> LLMProvider
   VllmProvider ..|> LLMProvider
   BgeM3Embeddings ..|> EmbeddingProvider
   PgvectorStore ..|> VectorStore
   AzureBlobStore ..|> BlobStore
-  ServiceBusQueue ..|> Queue
+  RabbitMqQueue ..|> Queue
   TesseractOcr ..|> OcrProvider
 }
 

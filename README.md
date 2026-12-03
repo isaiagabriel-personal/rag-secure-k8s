@@ -13,9 +13,9 @@ servicii AI externe.
 | --- | --- |
 | `services/api` | serviciu FastAPI cu rutele de infrastructură (`/healthz`, `/readyz`, `/metrics`), teste, imagine Docker; migrările bazei de date (`migrations/`, Alembic): patru migrări, care creează tabelele pentru utilizatori, baze de cunoștințe, documente, pagini, fragmente și joburi |
 | `services/worker` | schelet al serviciului de procesare în fundal: buclă de lucru fără sarcini reale, rutele de infrastructură (`/healthz`, `/metrics`) pe portul 9000, teste, imagine Docker |
-| `deploy/helm/rag` | chart Helm cu șabloanele pentru `api`: Deployment (probe, reguli de securitate, resurse), Service, regula de rutare (HTTPRoute), cererea de citire a metricilor (ServiceMonitor) și dashboard-ul Grafana (ConfigMap); Jobul `migrate`, care aplică migrările bazei de date înaintea fiecărei instalări sau actualizări; pentru `worker`: Deployment (fără Service, fiindcă nu primește cereri) și cererea de citire a metricilor direct de la pod (PodMonitor) |
+| `deploy/helm/rag` | chart Helm cu șabloanele pentru `api`: Deployment (probe, reguli de securitate, resurse), Service, regula de rutare (HTTPRoute), cererea de citire a metricilor (ServiceMonitor) și dashboard-ul Grafana (ConfigMap); Jobul `migrate`, care aplică migrările bazei de date înaintea fiecărei instalări sau actualizări; pentru `worker`: Deployment (fără Service, fiindcă nu primește cereri) și cererea de citire a metricilor direct de la pod (PodMonitor); coada de mesaje RabbitMQ (`templates/rabbitmq.yaml`): setările, Service-ul și StatefulSet-ul ei |
 | `deploy/platform` | setările componentelor de platformă instalate în cluster: Traefik (proxy-ul invers de la intrare) și monitorizarea (Prometheus, Grafana) |
-| `deploy/local`, `scripts/local-up.sh` | descrierea clusterului local (k3d), baza de date PostgreSQL a mediului local (`postgres.yaml`) și scriptul care construiește totul de la zero |
+| `deploy/local`, `scripts/local-up.sh` | descrierea clusterului local (k3d), baza de date PostgreSQL (`postgres.yaml`) și stocarea de fișiere (`azurite.yaml`) ale mediului local, și scriptul care construiește totul de la zero |
 | `.github/workflows/ci.yml` | pipeline: ruff și teste pentru fiecare serviciu, gitleaks pe tot istoricul, scanare Trivy, apoi publicarea imaginilor `rag-api` și `rag-worker` în ghcr.io (`linux/amd64` și `linux/arm64`), cu SHA-ul commit-ului ca tag |
 | `.github/dependabot.yml` | Dependabot propune săptămânal actualizări pentru acțiunile GitHub, imaginile din Dockerfile, bibliotecile Python și verificările pre-commit |
 | `scripts/eval-docs.sh`, `scripts/eval-model.py`, `tests/eval` | scriptul care compară modelele de limbaj pe întrebările de evaluare (`eval-model.py`); scriptul care descarcă local documentele de evaluare (ghiduri de cardiologie, în afara repo-ului); `tests/eval/intrebari-model.toml`: cele 20 de întrebări pe care se compară modelele, cu răspuns de referință și pagina sursă |
@@ -41,11 +41,13 @@ deploy/
   helm/rag/       chart Helm
     Chart.yaml    descrierea chart-ului
     values.yaml   valorile implicite
-    templates/    șabloanele manifestelor Kubernetes
+    templates/    șabloanele manifestelor Kubernetes: api, worker, Jobul de
+                  migrare și coada de mesaje (rabbitmq.yaml)
     dashboards/   descrierile dashboard-urilor Grafana (JSON)
   platform/       valorile chart-urilor de platformă (Traefik, monitorizare)
-  local/          ce există doar pe clusterul local: descrierea lui pentru k3d
-                  și baza de date PostgreSQL (postgres.yaml)
+  local/          ce există doar pe clusterul local: descrierea lui pentru k3d,
+                  baza de date PostgreSQL (postgres.yaml) și stocarea de
+                  fișiere (azurite.yaml)
 scripts/          pornirea mediului local; descărcarea documentelor de evaluare
 Tiltfile          bucla rapidă de dezvoltare pe clusterul local (Tilt)
 infra/terraform/  infrastructura din Azure
@@ -117,7 +119,7 @@ fost probat proiectul (macOS, procesor arm64).
 | [Helm](https://helm.sh) | 4.3 | instalează chart-urile |
 | [uv](https://docs.astral.sh/uv/) | 0.13 | bibliotecile Python și testele serviciilor |
 | `git` | | SHA-ul commit-ului e tag-ul imaginii |
-| `openssl` | | generează parola bazei de date locale (vine cu macOS) |
+| `openssl` | | generează parolele și cheile mediului local: baza de date, stocarea de fișiere, coada de mesaje (vine cu macOS) |
 | [Terraform](https://developer.hashicorp.com/terraform) | 1.17 | opțional local: verifică fișierele din `infra/terraform` |
 | [Tilt](https://tilt.dev) | 0.37 | opțional: reconstruiește și reinstalează un serviciu la fiecare fișier salvat |
 
@@ -142,10 +144,25 @@ Scriptul poate fi rulat de oricâte ori; face doar ce lipsește. În ordine:
    pentru baza de date; un Secret existent e păstrat;
 7. pornește baza de date PostgreSQL (`deploy/local/postgres.yaml`) și așteaptă
    până acceptă conexiuni;
-8. instalează aplicația (chart-ul `deploy/helm/rag`, release-ul `rag`).
+8. creează Secretul `azurite`, cu un cont de stocare și o cheie aleatoare,
+   apoi pornește stocarea de fișiere (`deploy/local/azurite.yaml`); un Secret
+   existent e păstrat;
+9. creează Secretul `rabbitmq`, cu o parolă aleatoare pentru coada de mesaje;
+   un Secret existent e păstrat;
+10. instalează aplicația (chart-ul `deploy/helm/rag`, release-ul `rag`):
+    Jobul de migrare, coada de mesaje RabbitMQ, `api` și `worker`.
+
+Coada de mesaje e pornită de chart-ul aplicației, nu de un fișier din
+`deploy/local`, fiindcă rulează la fel în orice mediu. Parola ei trebuie să
+existe înaintea instalării, de aceea Secretul are un pas separat.
 
 Monitorizarea vine înaintea aplicației: chart-ul ei aduce tipul de obiect
 `ServiceMonitor`, pe care chart-ul aplicației îl folosește.
+
+La fiecare rulare, Helm afișează „has been upgraded" și un număr de revizie
+mai mare pentru Traefik, monitorizare și aplicație, chiar dacă nimic nu s-a
+schimbat: trimite din nou aceleași obiecte și notează o revizie. Clusterul le
+compară cu ce are deja și nu repornește podurile neschimbate.
 
 Imaginile serviciilor (`rag-api`, `rag-worker`) sunt descărcate din ghcr.io;
 tag-ul e SHA-ul ultimului commit de pe `main` cunoscut local, același pentru
@@ -216,6 +233,30 @@ Datele de conectare pentru un client PostgreSQL: adresa `127.0.0.1`, portul
 Containerul bazei rulează cu aceleași restricții ca serviciile aplicației:
 utilizator neprivilegiat (UID 999, cel din imagine), sistem de fișiere doar
 pentru citire, fără capabilități Linux.
+
+### Stocarea de fișiere
+
+Fișierele urcate de utilizatori se țin într-o stocare de obiecte, separat de
+baza de date. Pe clusterul local ea este Azurite, emulatorul Microsoft pentru
+Azure Blob Storage: vorbește același protocol, deci serviciile folosesc același
+cod local și în Azure. Rulează în namespace-ul `rag`, ca StatefulSet cu un
+singur pod (`azurite-0`), și e descris în `deploy/local/azurite.yaml`, separat
+de chart-ul aplicației, fiindcă în Azure stocarea este un cont Azure Storage
+(`infra/terraform/storage.tf`).
+
+| Ce | Valoare |
+| --- | --- |
+| adresa în cluster | `azurite:10000` (Service-ul `azurite`), HTTP |
+| contul de stocare | `raglocal` |
+| cheia contului | generată la prima rulare a scriptului; cheia publică implicită a Azurite nu e folosită |
+| Secretul `azurite`, cheia `accounts` | `nume:cheie`, forma în care Azurite își primește contul |
+| Secretul `azurite`, cheia `connection-string` | numele, cheia și adresa, forma în care le citesc serviciile |
+| datele | un volum de 2 GB, cerut de StatefulSet (`data-azurite-0`) |
+
+Din Azurite pornește doar serviciul de blob-uri (`azurite-blob`). Stocarea nu
+e publicată în afara clusterului. Containerul rulează cu aceleași restricții ca
+serviciile aplicației: utilizator neprivilegiat (UID 10001), sistem de fișiere
+doar pentru citire, fără capabilități Linux.
 
 ### Migrările bazei de date
 
@@ -297,8 +338,51 @@ scripts/local-up.sh      # le instalează la loc, cu imaginile din ghcr.io
 ```
 
 Tilt refuză să pornească dacă e conectat la alt cluster decât `k3d-licenta`.
-Baza de date nu face parte din chart, deci `tilt up` și `tilt down` nu o
-ating.
+Baza de date și stocarea de fișiere nu fac parte din chart, deci `tilt up` și
+`tilt down` nu le ating. Coada de mesaje face parte din chart: Tilt o aplică
+odată cu aplicația, iar `tilt down` îi șterge podul; mesajele rămân pe volumul
+ei, care nu e șters.
+
+### Coada de mesaje
+
+`api` le dă de lucru workerilor printr-o coadă de mesaje: lasă un mesaj scurt
+(„versiunea X e urcată") și răspunde imediat, iar un worker ia mesajul când e
+liber. Coada este RabbitMQ, un broker de mesaje open-source. Rulează în
+namespace-ul `rag`, ca StatefulSet cu un singur pod (`rabbitmq-0`), și e
+descrisă în `deploy/helm/rag/templates/rabbitmq.yaml`, cu valorile din
+secțiunea `rabbitmq` din `values.yaml`.
+
+| Ce | Valoare |
+| --- | --- |
+| adresa în cluster | `rabbitmq:5672` (Service-ul `rabbitmq`), protocolul AMQP |
+| pagina de administrare | portul 15672 al aceluiași Service, HTTP |
+| utilizatorul | `rag` (`rabbitmq.user` din `values.yaml`) |
+| parola | în Secretul `rabbitmq`, cheia `password`; generată la prima rulare a scriptului |
+| pragul de memorie | 300 MiB (`rabbitmq.memoryHighWatermark`): de la el RabbitMQ nu mai primește mesaje noi până se eliberează din cele vechi; plafonul podului e 512 MiB |
+| datele | un volum de 2 GB, cerut de StatefulSet (`data-rabbitmq-0`) |
+
+Utilizatorul implicit al RabbitMQ (`guest`) nu e creat: imaginea primește
+utilizatorul și parola de mai sus la prima pornire, când discul e gol. O parolă
+schimbată în Secret după aceea nu mai e preluată. Containerul rulează cu
+aceleași restricții ca serviciile aplicației: utilizator neprivilegiat (UID
+100, cel din imagine), sistem de fișiere doar pentru citire, fără capabilități
+Linux.
+
+Coada nu e publicată în afara clusterului. Pagina de administrare arată cozile
+și câte mesaje așteaptă în fiecare; de pe calculator se ajunge la ea printr-un
+tunel temporar, care există cât rulează comanda:
+
+```
+kubectl --context k3d-licenta -n rag port-forward svc/rabbitmq 15672:15672
+```
+
+Apoi `http://127.0.0.1:15672`, cu utilizatorul `rag` și parola din Secret:
+
+```
+kubectl --context k3d-licenta -n rag get secret rabbitmq -o jsonpath='{.data.password}' | base64 -d | pbcopy
+```
+
+Comanda pune parola în clipboard (macOS), fără s-o afișeze.
 
 ### Oprire și ștergere
 
@@ -308,8 +392,9 @@ k3d cluster start licenta     # le pornește la loc
 k3d cluster delete licenta    # șterge clusterul cu totul, inclusiv registry-ul local
 ```
 
-Datele bazei PostgreSQL stau pe discul nodului: rămân la `stop` și se pierd
-la `delete`, împreună cu Secretul care ține parola.
+Datele bazei PostgreSQL, fișierele din Azurite și mesajele din RabbitMQ stau
+pe discul nodului: rămân la `stop` și se pierd la `delete`, împreună cu
+Secretele care țin parola bazei, cheia contului de stocare și parola cozii.
 
 Clusterul se oprește înainte de închiderea Docker Desktop. Repornit doar de
 Docker, nodul server poate rămâne fără API server; `stop` urmat de `start` îl
@@ -419,7 +504,7 @@ ca formă.
 | `network.tf` | rețeaua privată, subrețelele clusterului și bazei de date, zona DNS privată |
 | `aks.tf` | clusterul AKS: node pool-ul `system` (1–3 mașini) și node pool-ul `llm` (0–1 mașină cu placă grafică, spot) |
 | `postgres.tf` | serverul PostgreSQL fără adresă publică, extensiile permise (`vector`, `unaccent`), baza de date `rag` |
-| `storage.tf` | contul de stocare pentru documente și cozile Service Bus (`ingest`, `index`, `maintenance`), fără chei de acces |
+| `storage.tf` | contul de stocare pentru documente, fără chei de acces |
 | `keyvault.tf` | seiful de secrete și parola bazei de date, generată de Terraform |
 | `github.tf` | identitatea cu care pipeline-ul instalează în cluster, fără parolă (OIDC) |
 | `variables.tf`, `outputs.tf` | valorile care se pot schimba la rulare și cele afișate după creare |

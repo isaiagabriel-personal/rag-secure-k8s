@@ -9,7 +9,7 @@ object ":Interfață web" as W
 object ":api" as A
 object ":PostgreSQL" as DB
 object ":Blob Storage" as B
-object ":Service Bus" as SB
+object ":RabbitMQ" as SB
 object ":worker-ocr" as O
 object ":HiddenTextDetector" as H
 object ":worker-index" as I

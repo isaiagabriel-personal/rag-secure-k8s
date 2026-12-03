@@ -1,0 +1,183 @@
+# RabbitMQ: coada de mesaje prin care api le dă de lucru workerilor.
+#
+# api lasă în coadă un mesaj scurt („versiunea X e urcată") și îi răspunde
+# imediat utilizatorului; un worker ia mesajul când e liber. RabbitMQ ține
+# mesajul până când workerul confirmă că a terminat; dacă workerul cade,
+# mesajul revine în coadă.
+#
+# Rulează la fel pe clusterul local și în Azure, de aceea face parte din chart.
+#
+# Conține trei obiecte, despărțite prin „---":
+#   ConfigMap    setările RabbitMQ, montate în pod ca fișier
+#   Service      adresa stabilă la care serviciile găsesc coada: rabbitmq:5672
+#   StatefulSet  podul cu RabbitMQ și discul lui
+#
+# Utilizatorul e numit în values.yaml, iar parola lui vine dintr-un Secret
+# care nu face parte din chart: există dinainte în namespace.
+
+# --- Setările RabbitMQ ---
+# Un ConfigMap ține configurare care nu e secretă; podul o primește ca fișier.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-config
+  namespace: {{ .Release.Namespace }}
+data:
+  # Numele fișierului, așa cum apare în pod. RabbitMQ citește toate fișierele
+  # din /etc/rabbitmq/conf.d, în ordine alfabetică; cel din imagine începe
+  # cu 10, deci acesta e citit după el.
+  20-memorie.conf: |
+    # Pragul de memorie de la care RabbitMQ nu mai primește mesaje noi până
+    # când cele vechi sunt luate. Implicit e 60 % din memoria nodului, pe care
+    # RabbitMQ o vede în întregime, deși podul are voie doar cât spune plafonul
+    # de mai jos (resources.limits.memory). Fără această setare, RabbitMQ ar
+    # fi oprit de Kubernetes la depășirea plafonului, înainte să apuce să
+    # încetinească singur. Valoarea e sub plafon, cu loc pentru restul
+    # procesului.
+    vm_memory_high_watermark.absolute = {{ .Values.rabbitmq.memoryHighWatermark }}
+---
+# --- Adresa cozii în cluster ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Trimite traficul către podurile cu această etichetă.
+  selector:
+    app: rabbitmq
+  ports:
+    # 5672 este portul standard al protocolului AMQP, prin care serviciile
+    # trimit și primesc mesaje.
+    - name: amqp
+      port: 5672
+      targetPort: amqp
+    # 15672 este portul standard al paginii de administrare: arată cozile și
+    # câte mesaje așteaptă în fiecare. Folosit de oameni, la depanare.
+    - name: management
+      port: 15672
+      targetPort: management
+---
+# --- Podul cu RabbitMQ și discul lui ---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Service-ul de care ține StatefulSet-ul; câmp obligatoriu.
+  serviceName: rabbitmq
+  # Un singur pod, numit rabbitmq-0.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+    spec:
+      # Podul nu vorbește cu API-ul Kubernetes, deci nu primește token.
+      automountServiceAccountToken: false
+      securityContext:
+        # Volumul e montat cu grupul 101, ca procesul să poată scrie în el.
+        fsGroup: 101
+      containers:
+        - name: rabbitmq
+          # Imaginea oficială, cu pagina de administrare inclusă („management"),
+          # construită pe Alpine, o distribuție Linux mică. Fixată pe digest.
+          image: {{ .Values.rabbitmq.image }}
+          ports:
+            - name: amqp
+              containerPort: 5672
+            - name: management
+              containerPort: 15672
+          env:
+            # Utilizatorul creat la prima pornire, când discul e gol. Dacă e
+            # dat unul, RabbitMQ nu-și mai creează utilizatorul implicit
+            # („guest", cu parolă cunoscută de toată lumea).
+            - name: RABBITMQ_DEFAULT_USER
+              value: {{ .Values.rabbitmq.user | quote }}
+            # Parola lui nu e scrisă în chart: e citită din Secret la pornire.
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.rabbitmq.passwordSecret.name }}
+                  key: {{ .Values.rabbitmq.passwordSecret.key }}
+          volumeMounts:
+            # Discul pe care RabbitMQ ține cozile și mesajele; rămâne între
+            # reporniri.
+            - name: data
+              mountPath: /var/lib/rabbitmq
+            # Fișierul de setări din ConfigMap, pus lângă cel din imagine.
+            # subPath montează un singur fișier, fără să acopere dosarul.
+            - name: config
+              mountPath: /etc/rabbitmq/conf.d/20-memorie.conf
+              subPath: 20-memorie.conf
+              readOnly: true
+            # Dosar pentru fișiere temporare. E montat separat pentru că restul
+            # sistemului de fișiere e doar pentru citire.
+            - name: tmp
+              mountPath: /tmp
+          # Proba de pregătire: podul primește trafic după ce portul de mesaje
+          # acceptă conexiuni.
+          readinessProbe:
+            tcpSocket:
+              port: amqp
+            periodSeconds: 5
+          # Proba de viață: dacă portul nu mai răspunde de mai multe ori la
+          # rând, containerul e repornit.
+          livenessProbe:
+            tcpSocket:
+              port: amqp
+            # Lasă timp pornirii, care durează în jur de 15 secunde.
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          # Aceleași restricții ca la serviciile aplicației.
+          securityContext:
+            # Refuză pornirea dacă procesul ar rula ca root (UID 0).
+            runAsNonRoot: true
+            # 100 și 101 sunt utilizatorul și grupul „rabbitmq" din imagine.
+            runAsUser: 100
+            runAsGroup: 101
+            # Sistemul de fișiere al containerului e doar pentru citire; se
+            # poate scrie numai în volumele montate mai sus.
+            readOnlyRootFilesystem: true
+            # Procesul nu poate obține mai multe drepturi decât are la pornire.
+            allowPrivilegeEscalation: false
+            # Scoate toate capabilitățile Linux (bucăți din puterile lui root).
+            capabilities:
+              drop: ["ALL"]
+            # Filtrul standard de apeluri de sistem.
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            # Garantat: podul e pus doar pe un nod care are atât liber.
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            # Plafonul de memorie; peste el containerul e oprit și repornit.
+            # Pragul din ConfigMap (rabbitmq.memoryHighWatermark) trebuie să
+            # rămână sub această valoare.
+            limits:
+              memory: 512Mi
+      volumes:
+        # Setările din ConfigMap-ul de mai sus.
+        - name: config
+          configMap:
+            name: rabbitmq-config
+        # Dosar gol, creat odată cu podul și șters odată cu el.
+        - name: tmp
+          emptyDir: {}
+  # Cererea de volum, scrisă ca șablon: StatefulSet-ul creează una pentru pod,
+  # „data-rabbitmq-0". Volumul rămâne când podul e șters sau repornit.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        # Volumul poate fi montat pentru scriere de un singur nod.
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            # Spațiul cerut, de la clasa de stocare implicită a clusterului.
+            storage: {{ .Values.rabbitmq.storage }}

@@ -1,0 +1,150 @@
+# Azurite: stocarea de fișiere pentru clusterul local.
+#
+# Azurite este emulatorul Microsoft pentru Azure Blob Storage: un program mic
+# care vorbește același protocol, deci serviciile aplicației folosesc același
+# cod local și în Azure. Aici ajung fișierele urcate de utilizatori.
+#
+# Fișierul e folosit doar pe clusterul local: în Azure stocarea este un cont
+# Azure Storage, descris în infra/terraform/storage.tf. De aceea stă aici, și
+# nu în chart-ul aplicației.
+#
+# Conține două obiecte, despărțite prin „---":
+#   Service      adresa stabilă la care serviciile găsesc stocarea: azurite:10000
+#   StatefulSet  podul cu Azurite și discul lui
+#
+# Numele contului de stocare și cheia lui vin din Secretul „azurite", creat de
+# scripts/local-up.sh înaintea acestui fișier.
+#
+# Aplicare (o face scripts/local-up.sh):
+#   kubectl --context k3d-licenta apply -f deploy/local/azurite.yaml
+
+# --- Adresa stocării în cluster ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: azurite
+  namespace: rag
+spec:
+  # Trimite traficul către podurile cu această etichetă.
+  selector:
+    app: azurite
+  ports:
+    # 10000 este portul standard al Azurite pentru blob-uri (fișiere).
+    - name: blob
+      port: 10000
+      targetPort: blob
+---
+# --- Podul cu Azurite și discul lui ---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: azurite
+  namespace: rag
+spec:
+  # Service-ul de care ține StatefulSet-ul; câmp obligatoriu.
+  serviceName: azurite
+  # Un singur pod, numit azurite-0.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: azurite
+  template:
+    metadata:
+      labels:
+        app: azurite
+    spec:
+      # Podul nu vorbește cu API-ul Kubernetes, deci nu primește token.
+      automountServiceAccountToken: false
+      securityContext:
+        # Volumul e montat cu grupul 10001, ca procesul să poată scrie în el.
+        fsGroup: 10001
+      containers:
+        - name: azurite
+          # Imaginea oficială Microsoft, versiunea 3.38.0, fixată pe digest.
+          image: mcr.microsoft.com/azure-storage/azurite:3.38.0@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec
+          # Pornește doar serviciul de blob-uri; Azurite mai are două
+          # (cozi și tabele), pe care aplicația nu le folosește.
+          command:
+            - azurite-blob
+            # Ascultă pe toate interfețele containerului, ca Service-ul să
+            # poată ajunge la el. Implicit ar asculta doar pe 127.0.0.1.
+            - --blobHost
+            - 0.0.0.0
+            - --blobPort
+            - "10000"
+            # Dosarul în care ține fișierele: volumul de mai jos.
+            - --location
+            - /data
+            # Numele contului se ia din calea adresei
+            # (http://azurite:10000/<cont>/...), nu din numele serverului.
+            # În Azure contul e prima parte a numelui serverului; aici
+            # serverul se numește „azurite", deci regula aceea nu se aplică.
+            - --disableProductStyleUrl
+          ports:
+            - name: blob
+              containerPort: 10000
+          env:
+            # Contul de stocare acceptat de Azurite, sub forma „nume:cheie".
+            # Fără această variabilă, Azurite ar folosi contul lui implicit,
+            # cu o cheie publică, aceeași pentru toată lumea.
+            - name: AZURITE_ACCOUNTS
+              valueFrom:
+                secretKeyRef:
+                  name: azurite
+                  key: accounts
+          volumeMounts:
+            # Discul care rămâne între reporniri.
+            - name: data
+              mountPath: /data
+          # Proba de pregătire: podul primește trafic după ce portul acceptă
+          # conexiuni.
+          readinessProbe:
+            tcpSocket:
+              port: blob
+            periodSeconds: 5
+          # Proba de viață: dacă portul nu mai răspunde de mai multe ori la
+          # rând, containerul e repornit.
+          livenessProbe:
+            tcpSocket:
+              port: blob
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          # Aceleași restricții ca la serviciile aplicației.
+          securityContext:
+            # Refuză pornirea dacă procesul ar rula ca root (UID 0).
+            runAsNonRoot: true
+            # Imaginea nu are un utilizator propriu fără drepturi, deci se
+            # folosește același număr ca la serviciile aplicației.
+            runAsUser: 10001
+            runAsGroup: 10001
+            # Sistemul de fișiere al containerului e doar pentru citire; se
+            # poate scrie numai în volumul montat mai sus.
+            readOnlyRootFilesystem: true
+            # Procesul nu poate obține mai multe drepturi decât are la pornire.
+            allowPrivilegeEscalation: false
+            # Scoate toate capabilitățile Linux (bucăți din puterile lui root).
+            capabilities:
+              drop: ["ALL"]
+            # Filtrul standard de apeluri de sistem.
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            # Garantat: podul e pus doar pe un nod care are atât liber.
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            # Plafonul de memorie; peste el containerul e oprit și repornit.
+            limits:
+              memory: 256Mi
+  # Cererea de volum, scrisă ca șablon: StatefulSet-ul creează una pentru pod,
+  # „data-azurite-0". Volumul rămâne când podul e șters sau repornit.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        # Volumul poate fi montat pentru scriere de un singur nod.
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            # Spațiul cerut, de la clasa de stocare implicită a clusterului.
+            storage: 2Gi

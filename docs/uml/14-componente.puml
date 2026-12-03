@@ -17,6 +17,7 @@ package "Cluster Kubernetes" {
     [worker-index\nbge-m3] as IDX
     [llm\nvLLM (rezervă: Ollama)\n(node pool GPU)] as LLM
     [Secrets Store CSI\n(Key Vault)] as CSI
+    queue "RabbitMQ\ningest / index / maintenance" as SB
   }
   package "namespace monitoring" {
     [Prometheus + Grafana\n(kube-prometheus-stack)] as MON
@@ -28,7 +29,6 @@ package "Cluster Kubernetes" {
 package "Servicii gestionate (Azure)" {
   database "PostgreSQL Flexible Server\npgvector, RLS" as PG
   storage "Blob Storage\n(documente)" as BLOB
-  queue "Service Bus\ningest / index / maintenance" as SB
   [Key Vault] as KV
 }
 
@@ -67,6 +67,7 @@ note bottom of API
   NetworkPolicy default-deny:
   doar Traefik → api, web; api → PG, BLOB, SB, LLM;
   workeri → PG, BLOB, SB; web → nimic;
+  la RabbitMQ (SB) ajung doar api și workerii;
   egress spre internet blocat pentru api, workeri, llm.
   Workerii nu au Service și nici rută în Traefik:
   pe portul lor 9000 intră doar kubelet-ul și Prometheus.

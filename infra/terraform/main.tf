@@ -54,7 +54,7 @@ resource "azurerm_resource_group" "main" {
 
 # Sufix întâmplător pentru numele care trebuie să fie unice în tot Azure,
 # nu doar în acest abonament: contul de stocare, serverul PostgreSQL,
-# Service Bus, Key Vault. Se generează o dată și rămâne același.
+# Key Vault. Se generează o dată și rămâne același.
 resource "random_string" "suffix" {
   length  = 6
   upper   = false

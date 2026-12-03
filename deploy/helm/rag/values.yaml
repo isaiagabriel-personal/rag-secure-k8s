@@ -48,6 +48,23 @@ database:
     name: postgres
     key: password
 
+# Coada de mesaje RabbitMQ, pornită de acest chart.
+rabbitmq:
+  # Imaginea, cu versiunea și digest-ul ei.
+  image: rabbitmq:4.4.1-management-alpine@sha256:e5912b7339fb6562df504f7c3f82da41848890eb587f349980a3576a57c79f44
+  # Utilizatorul cu care se conectează serviciile aplicației.
+  user: rag
+  # Secretul din care se citește parola lui. Secretul nu face parte din chart:
+  # există dinainte în namespace, iar aici e doar numit.
+  passwordSecret:
+    name: rabbitmq
+    key: password
+  # Mărimea discului pe care sunt ținute cozile și mesajele.
+  storage: 2Gi
+  # Memoria de la care RabbitMQ nu mai primește mesaje noi până se eliberează
+  # din cele vechi. Trebuie să fie sub plafonul de memorie al podului (512Mi).
+  memoryHighWatermark: 300MiB
+
 # Punctul de intrare în cluster la care se leagă rutele aplicației: obiectul
 # Gateway creat la instalarea proxy-ului invers (Traefik).
 gateway:
