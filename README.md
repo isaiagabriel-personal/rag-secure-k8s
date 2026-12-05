@@ -190,6 +190,8 @@ Ce impune deja repo-ul:
 services/
   api/              serviciul HTTP (FastAPI): cod, teste, migrări, Dockerfile
   worker/           prelucrarea documentelor în fundal
+  common/           cod folosit de ambele servicii, copiat în fiecare imagine;
+                    acum: coada de mesaje (RabbitMQ) și stocarea de fișiere
 deploy/
   helm/rag/         chart-ul Helm al aplicației (api, worker, migrări, RabbitMQ)
   platform/         setările pentru Traefik și pentru monitorizare

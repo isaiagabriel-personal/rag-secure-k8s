@@ -10,6 +10,9 @@ requires-python = ">=3.15"
 dependencies = [
     # Migrările: aplică în ordine schimbările de schemă din migrations/.
     "alembic>=1.20.1",
+    # Clientul de stocare: scrie fișierele încărcate în Azurite (local) sau
+    # în Azure Blob Storage.
+    "azure-storage-blob>=12.31.1",
     # Framework-ul web: definește rutele și validează datele.
     "fastapi>=0.165.0",
     # Clientul RabbitMQ: pune mesaje în coadă.

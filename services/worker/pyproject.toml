@@ -3,6 +3,9 @@ name = "rag-worker"
 version = "0.1.0"
 requires-python = ">=3.15"
 dependencies = [
+    # Clientul de stocare: citește fișierele încărcate din Azurite (local) sau
+    # din Azure Blob Storage.
+    "azure-storage-blob>=12.31.1",
     # Clientul RabbitMQ: scoate mesaje din coadă și confirmă prelucrarea lor.
     "pika>=1.5.1",
     # Publică metricile workerului pe /metrics pentru Prometheus.
