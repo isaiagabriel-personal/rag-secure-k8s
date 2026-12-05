@@ -10,6 +10,9 @@ requires-python = ">=3.15"
 dependencies = [
     # Migrările: aplică în ordine schimbările de schemă din migrations/.
     "alembic>=1.20.1",
+    # Amprenta parolei: calculează și verifică hash-ul Argon2id păstrat în
+    # users.password_hash.
+    "argon2-cffi>=25.1.0",
     # Clientul de stocare: scrie fișierele încărcate în Azurite (local) sau
     # în Azure Blob Storage.
     "azure-storage-blob>=12.31.1",
