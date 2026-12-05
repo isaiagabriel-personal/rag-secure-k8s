@@ -82,7 +82,7 @@ Toate sunt în namespace-ul `rag`, în afară de Traefik și de monitorizare.
 | Ce | Adresa în cluster | Date de conectare |
 | --- | --- | --- |
 | `api` | `api:8000`; din afară, `http://127.0.0.1:8080/api/...` | |
-| PostgreSQL 16 cu pgvector | `postgres:5432`, baza `rag` | utilizator `postgres`; parola în Secretul `postgres` |
+| PostgreSQL 16 cu pgvector | `postgres:5432`, baza `rag` | administrator `postgres`, parola în Secretul `postgres`; `api` se conectează ca `app_user`, parola în Secretul `postgres-app-user` |
 | Azurite (stocare de fișiere) | `azurite:10000` | cont `raglocal`; Secretul `azurite` |
 | RabbitMQ | `rabbitmq:5672`; pagina de administrare pe `15672` | utilizator `rag`; parola în Secretul `rabbitmq` |
 | Traefik | intrarea HTTP în cluster, `127.0.0.1:8080` | |
@@ -155,11 +155,13 @@ calculator, cu tunelul către baza de date deschis:
 cd services/api
 export DB_HOST=127.0.0.1 DB_PORT=15432 DB_NAME=rag DB_USER=postgres
 export DB_PASSWORD="$(kubectl --context k3d-licenta -n rag get secret postgres -o jsonpath='{.data.password}' | base64 -d)"
+# Parola pe care migrările o dau utilizatorului app_user la crearea lui.
+export APP_USER_PASSWORD="$(kubectl --context k3d-licenta -n rag get secret postgres-app-user -o jsonpath='{.data.password}' | base64 -d)"
 
 uv run alembic upgrade head                              # aplică migrările neaplicate
 uv run alembic current                                   # la ce migrare e baza
 uv run alembic downgrade -1                              # desface ultima migrare
-uv run alembic revision --rev-id 0005 -m "descriere"     # creează o migrare nouă
+uv run alembic revision --rev-id 0006 -m "descriere"     # creează o migrare nouă
 ```
 
 ### Pipeline

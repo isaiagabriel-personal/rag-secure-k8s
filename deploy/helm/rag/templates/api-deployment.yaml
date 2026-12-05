@@ -61,6 +61,22 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.api.jwtSigningKeySecret.name }}
                   key: {{ .Values.api.jwtSigningKeySecret.key }}
+            # Variabilele din care app/db.py alcătuiește adresa bazei de date.
+            - name: DB_HOST
+              value: {{ .Values.database.host | quote }}
+            - name: DB_PORT
+              value: {{ .Values.database.port | quote }}
+            - name: DB_NAME
+              value: {{ .Values.database.name | quote }}
+            # api se conectează cu rolul aplicației, nu cu administratorul.
+            - name: DB_USER
+              value: {{ .Values.database.appUser | quote }}
+            # Parola nu e scrisă în chart: e citită din Secret la pornirea podului.
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.appUserPasswordSecret.name }}
+                  key: {{ .Values.database.appUserPasswordSecret.key }}
           # Liveness: „procesul mai răspunde?". Dacă proba eșuează de
           # failureThreshold ori la rând, kubelet-ul repornește containerul.
           livenessProbe:

@@ -54,6 +54,14 @@ database:
   adminPasswordSecret:
     name: postgres
     key: password
+  # Utilizatorul cu care se conectează api: poate citi și scrie rânduri, dar
+  # nu poate schimba schema. E creat de migrări.
+  appUser: app_user
+  # Secretul din care se citește parola lui. Secretul nu face parte din chart:
+  # există dinainte în namespace, iar aici e doar numit.
+  appUserPasswordSecret:
+    name: postgres-app-user
+    key: password
 
 # Coada de mesaje RabbitMQ, pornită de acest chart.
 rabbitmq:

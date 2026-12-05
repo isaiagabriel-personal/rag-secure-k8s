@@ -88,7 +88,7 @@ helm --kube-context "$CONTEXT" upgrade --install monitoring kube-prometheus-stac
   -f "$REPO/deploy/platform/monitoring-values.yaml" \
   --wait --timeout 10m
 
-# --- 6. Parola bazei de date ---
+# --- 6. Parolele bazei de date ---
 # Namespace-ul aplicației trebuie să existe înaintea Secretului. Comanda îl
 # descrie fără să-l creeze (--dry-run=client -o yaml), iar apply îl creează
 # doar dacă lipsește; create singur ar da eroare la a doua rulare.
@@ -100,6 +100,14 @@ kubectl --context "$CONTEXT" create namespace rag --dry-run=client -o yaml \
 # păstrat: o parolă nouă nu s-ar mai potrivi cu cea cu care baza a fost creată.
 if ! kubectl --context "$CONTEXT" -n rag get secret postgres >/dev/null 2>&1; then
   kubectl --context "$CONTEXT" -n rag create secret generic postgres \
+    --from-literal=password="$(openssl rand -hex 24)"
+fi
+# Secretul „postgres-app-user" ține, sub cheia „password", parola rolului
+# app_user, cu care api se conectează la bază. Rolul e creat de migrări, care
+# primesc aceeași parolă. E creat o singură dată; unul existent e păstrat,
+# fiindcă o parolă nouă nu s-ar mai potrivi cu cea cu care a fost creat rolul.
+if ! kubectl --context "$CONTEXT" -n rag get secret postgres-app-user >/dev/null 2>&1; then
+  kubectl --context "$CONTEXT" -n rag create secret generic postgres-app-user \
     --from-literal=password="$(openssl rand -hex 24)"
 fi
 
