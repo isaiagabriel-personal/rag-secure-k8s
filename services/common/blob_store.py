@@ -23,3 +23,7 @@ class BlobStore:
     def load(self, path: str) -> bytes:
         """Întoarce conținutul fișierului de la calea dată."""
         return self.container.download_blob(path).readall()
+
+    def delete(self, path: str) -> None:
+        """Șterge fișierul de la calea dată."""
+        self.container.delete_blob(path)

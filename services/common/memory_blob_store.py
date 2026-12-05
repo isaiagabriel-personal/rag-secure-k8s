@@ -22,3 +22,7 @@ class MemoryBlobStore:
     def load(self, path: str) -> bytes:
         """Întoarce conținutul fișierului de la calea dată."""
         return self.files[path]
+
+    def delete(self, path: str) -> None:
+        """Șterge fișierul de la calea dată."""
+        del self.files[path]
