@@ -7,7 +7,7 @@
 # Construire: docker build -t rag-worker:dev -f worker/Dockerfile .   (din services)
 
 # --- Etapa 1: builder. Instalează bibliotecile. Nu ajunge în imaginea finală. ---
-# Imagine de bază: Debian minimal cu Python 3.12. Digest-ul (sha256) fixează
+# Imagine de bază: Debian minimal cu Python. Digest-ul (sha256) fixează
 # conținutul exact: tag-ul poate fi mutat de autori pe altă imagine, digest-ul nu.
 # Când sunt date amândouă, Docker folosește digest-ul; tag-ul e doar informativ.
 FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS builder
