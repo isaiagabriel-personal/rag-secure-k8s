@@ -1,4 +1,6 @@
-"""Adresa bazei de date, alcătuită din variabile de mediu.
+"""Legătura cu baza de date: adresa ei și motorul de conexiuni.
+
+Adresa e alcătuită din variabile de mediu.
 
 Fiecare mediu (laptop, clusterul local, Azure) are altă adresă și altă parolă,
 deci ele vin din afara codului. Variabilele citite:
@@ -12,7 +14,11 @@ deci ele vin din afara codului. Variabilele citite:
 
 import os
 
-from sqlalchemy import URL
+from sqlalchemy import URL, Engine, create_engine
+
+# Motorul: ține conexiunile deschise către bază și le împarte cererilor.
+# Gol până la prima folosire.
+engine = None
 
 
 def database_url() -> URL:
@@ -33,3 +39,18 @@ def database_url() -> URL:
         username=os.environ["DB_USER"],
         password=os.environ["DB_PASSWORD"],
     )
+
+
+def get_engine() -> Engine:
+    """Întoarce motorul, creat la prima folosire.
+
+    Se folosește așa: with get_engine().begin() as connection: ...
+    La ieșirea din bloc, tot ce s-a executat e confirmat; dacă a apărut o
+    eroare, e anulat.
+    """
+    global engine
+    if engine is None:
+        # pool_pre_ping: înainte să dea o conexiune, verifică dacă mai e vie;
+        # una rămasă de dinaintea unei reporniri a bazei e înlocuită.
+        engine = create_engine(database_url(), pool_pre_ping=True)
+    return engine

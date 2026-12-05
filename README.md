@@ -19,7 +19,7 @@ Urcarea documentelor, căutarea, răspunsurile și interfața web nu sunt scrise
 
 | Componentă | Rol | Stadiu |
 | --- | --- | --- |
-| `api` | serviciul HTTP al aplicației | pornește; are doar rutele de stare și metrici |
+| `api` | serviciul HTTP al aplicației | pornește; are rutele de stare și metrici și înregistrarea unui cont |
 | `worker` | prelucrarea documentelor în fundal | pornește; nu prelucrează încă nimic |
 | `web` | interfața | nescrisă |
 | PostgreSQL + pgvector | datele, căutarea pe cuvinte și pe vectori | rulează; schema e creată prin migrări |
@@ -128,6 +128,17 @@ uv run ruff check .      # verifică codul
 uv run ruff format .     # formatează codul
 ```
 
+Testele serviciului `api` au nevoie de o bază de date, deci se rulează cu un
+script, din rădăcina repo-ului. Scriptul pornește un container PostgreSQL gol
+(Docker trebuie să ruleze), aplică migrările, rulează testele și șterge
+containerul. Prima rulare descarcă imaginea bazei de date (aproximativ
+670 MB); următoarele durează câteva secunde.
+
+```
+scripts/test-api.sh                       # toate testele
+scripts/test-api.sh tests/test_auth.py    # un singur fișier
+```
+
 ### Schimbări în cod, fără commit
 
 `scripts/local-up.sh` instalează imaginile publicate de pipeline pentru ultimul
@@ -167,7 +178,7 @@ uv run alembic revision --rev-id 0006 -m "descriere"     # creează o migrare no
 ### Pipeline
 
 La fiecare push, GitHub Actions (`.github/workflows/ci.yml`) verifică codul
-(ruff, teste), caută secrete în tot istoricul (gitleaks), scanează imaginile
+(ruff, teste, cele ale `api` pe o bază de date PostgreSQL pornită pe loc), caută secrete în tot istoricul (gitleaks), scanează imaginile
 (Trivy) și le publică în ghcr.io, pentru `linux/amd64` și `linux/arm64`, cu
 SHA-ul commit-ului ca tag.
 
@@ -201,6 +212,7 @@ deploy/
                     PostgreSQL și Azurite
 scripts/
   local-up.sh       pornește mediul local de la zero
+  test-api.sh       rulează testele serviciului api pe o bază de date de aruncat
   eval-docs.sh      descarcă documentele de evaluare
   eval-model.py     compară modele de limbaj pe întrebările de evaluare
 infra/terraform/    infrastructura din Azure
