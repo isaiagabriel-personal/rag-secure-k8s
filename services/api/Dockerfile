@@ -4,7 +4,7 @@
 # a doua copiază doar rezultatul. Imaginea finală nu conține uv și nici alte
 # unelte de build, deci e mai mică și are mai puține programe de atacat.
 #
-# Construire: docker build -t rag-api:dev .   (din services/api)
+# Construire: docker build -t rag-api:dev -f api/Dockerfile .   (din services)
 
 # --- Etapa 1: builder. Instalează bibliotecile. Nu ajunge în imaginea finală. ---
 # Imagine de bază: Debian minimal cu Python 3.12. Digest-ul (sha256) fixează
@@ -18,7 +18,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55
 WORKDIR /app
 # Se copiază doar lista de biblioteci, nu și codul: cât timp aceste două
 # fișiere nu se schimbă, Docker refolosește pasul de instalare din cache.
-COPY pyproject.toml uv.lock ./
+COPY api/pyproject.toml api/uv.lock ./
 # Instalează în /app/.venv exact versiunile din uv.lock (--frozen),
 # fără bibliotecile de dezvoltare: pytest, ruff, httpx2 (--no-dev).
 RUN uv sync --frozen --no-dev
@@ -33,11 +33,13 @@ WORKDIR /app
 # Bibliotecile instalate în etapa 1.
 COPY --from=builder /app/.venv /app/.venv
 # Codul aplicației.
-COPY app ./app
+COPY api/app ./app
+# Codul folosit de mai multe servicii.
+COPY common ./common
 # Migrările bazei de date și setările Alembic. Aceeași imagine le aplică la
 # instalare, pornită cu altă comandă (alembic upgrade head) decât serverul web.
-COPY alembic.ini ./
-COPY migrations ./migrations
+COPY api/alembic.ini ./
+COPY api/migrations ./migrations
 # PYTHONDONTWRITEBYTECODE: Python nu scrie fișiere .pyc (containerul rulează cu sistem de fișiere read-only).
 # PYTHONUNBUFFERED: logurile ajung imediat pe stdout, de unde le ia Docker/Kubernetes.
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

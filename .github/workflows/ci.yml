@@ -137,12 +137,15 @@ jobs:
           --driver-opt image=moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
       # Construiește varianta amd64 într-un fișier de pe runner, fără s-o
       # publice, ca să poată fi scanată înaintea publicării.
+      # Contextul e services/, ca imaginea să poată copia și dosarul common;
+      # --file spune unde e Dockerfile-ul serviciului.
       - name: Construieste imaginea pentru scanare
         run: >
           docker buildx build
           --platform linux/amd64
           --output "type=docker,dest=$RUNNER_TEMP/image.tar"
-          services/${{ matrix.service }}
+          --file services/${{ matrix.service }}/Dockerfile
+          services
 
       # Trivy caută vulnerabilități cunoscute (CVE) în pachetele din imagine:
       # ale sistemului de bază și ale bibliotecilor Python. Baza de date de
@@ -177,4 +180,5 @@ jobs:
           --tag "$IMAGE:$GITHUB_SHA"
           --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
           --push
-          services/${{ matrix.service }}
+          --file services/${{ matrix.service }}/Dockerfile
+          services

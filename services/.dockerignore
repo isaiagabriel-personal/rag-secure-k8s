@@ -1,0 +1,14 @@
+# Fișierele pe care Docker nu le primește la construirea imaginilor,
+# deci nu pot ajunge în ele.
+#
+# Un model care începe cu **/ se aplică în orice dosar de sub services/.
+
+# Mediile virtuale de pe calculator; imaginea își instalează propriul .venv.
+**/.venv
+# Fișiere de lucru ale uneltelor de test și de verificare.
+**/.pytest_cache
+**/.ruff_cache
+# Cod Python compilat la rulările de pe calculator.
+**/__pycache__
+# Testele rulează pe calculator și în pipeline, nu în imagine.
+**/tests

@@ -18,11 +18,26 @@
 if k8s_context() != 'k3d-licenta':
     fail('Tilt lucrează doar pe clusterul k3d-licenta; acum e conectat la: ' + k8s_context())
 
-# Câte o imagine pentru fiecare serviciu: numele, apoi dosarul cu Dockerfile-ul.
-# Numele e cel din values.yaml (repository); după el găsește Tilt imaginea în
-# obiectele chart-ului și îi înlocuiește tag-ul cu cel al construcției locale.
-docker_build('ghcr.io/isaiagabriel-personal/rag-api', 'services/api')
-docker_build('ghcr.io/isaiagabriel-personal/rag-worker', 'services/worker')
+# Câte o imagine pentru fiecare serviciu. Numele e cel din values.yaml
+# (repository); după el găsește Tilt imaginea în obiectele chart-ului și îi
+# înlocuiește tag-ul cu cel al construcției locale.
+#
+# Contextul e services/, ca fiecare imagine să poată copia și dosarul common.
+# „only" spune ce dosare din context privesc imaginea: Tilt le trimite doar pe
+# acelea lui Docker și reconstruiește imaginea doar când se schimbă un fișier
+# din ele.
+docker_build(
+    'ghcr.io/isaiagabriel-personal/rag-api',
+    'services',
+    dockerfile='services/api/Dockerfile',
+    only=['api', 'common'],
+)
+docker_build(
+    'ghcr.io/isaiagabriel-personal/rag-worker',
+    'services',
+    dockerfile='services/worker/Dockerfile',
+    only=['worker', 'common'],
+)
 
 # Obiectele aplicației, obținute din chart cu helm template și aplicate de
 # Tilt în namespace-ul rag. Tag-urile sunt cerute de chart, dar valoarea lor
