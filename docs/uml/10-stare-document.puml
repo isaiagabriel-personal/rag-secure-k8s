@@ -7,7 +7,7 @@ skinparam shadowing false
 uploaded --> ocr_running : worker-ocr preia mesajul
 ocr_running --> ocr_done : text extras,\nfără pagini suspecte
 ocr_running --> quarantined : pagini suspecte și\nQUARANTINE_MODE = block
-ocr_running --> failed : eroare după 3 livrări\n(dead-letter)
+ocr_running --> failed : eroare după 3 încercări\n(jobs.status = failed)
 quarantined --> ocr_done : owner aprobă\n(document.approved)
 quarantined --> rejected : owner respinge
 ocr_done --> indexing : worker-index preia mesajul

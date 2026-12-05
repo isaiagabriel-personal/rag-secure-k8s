@@ -3,6 +3,9 @@ name = "rag-worker"
 version = "0.1.0"
 requires-python = ">=3.15"
 dependencies = [
+    # Clientul RabbitMQ: scoate mesaje din coadă și confirmă prelucrarea lor.
+    "pika>=1.5.1",
+    # Publică metricile workerului pe /metrics pentru Prometheus.
     "prometheus-client>=0.26.0",
 ]
 

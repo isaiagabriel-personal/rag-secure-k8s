@@ -30,6 +30,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pika"
+version = "1.5.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/28/60/713e84542601bcc09e9b73fab5100687d55bde7d08b8958f69425c63d983/pika-1.5.1.tar.gz", hash = "sha256:da53d09a683bcf802e03dd6fe1cc807d33174704edd27ad9458908b7ee89c1d5", size = 207770, upload-time = "2026-12-02T21:00:32.511Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/dd/6a/1adfa61c61f425f2192409c69ea1c4ecc5470f42fa453ff3f57d713a7a9b/pika-1.5.1-py3-none-any.whl", hash = "sha256:251ec51a8064edeac1c41e549355774beb8cc9662b646e7a87b1794fda0a47ce", size = 217921, upload-time = "2026-12-02T21:00:30.667Z" },
+]
+
+[[package]]
 name = "pluggy"
 version = "1.7.0"
 source = { registry = "https://pypi.org/simple" }
@@ -77,6 +86,7 @@ name = "rag-worker"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "pika" },
     { name = "prometheus-client" },
 ]
 
@@ -87,7 +97,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "prometheus-client", specifier = ">=0.26.0" }]
+requires-dist = [
+    { name = "pika", specifier = ">=1.5.1" },
+    { name = "prometheus-client", specifier = ">=0.26.0" },
+]
 
 [package.metadata.requires-dev]
 dev = [

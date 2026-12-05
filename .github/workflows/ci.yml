@@ -52,13 +52,14 @@ jobs:
       - name: Instaleaza dependentele
         run: uv sync --frozen
 
-      # Lint: erori și cod suspect.
+      # Lint: erori și cod suspect. Pe lângă serviciu se verifică și
+      # ../common, codul folosit de mai multe servicii.
       - name: Ruff (lint)
-        run: uv run ruff check .
+        run: uv run ruff check . ../common
 
       # Formatare: --check doar verifică, nu modifică fișierele.
       - name: Ruff (format)
-        run: uv run ruff format --check .
+        run: uv run ruff format --check . ../common
 
       - name: Teste
         run: uv run pytest

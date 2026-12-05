@@ -12,6 +12,8 @@ dependencies = [
     "alembic>=1.20.1",
     # Framework-ul web: definește rutele și validează datele.
     "fastapi>=0.165.0",
+    # Clientul RabbitMQ: pune mesaje în coadă.
+    "pika>=1.5.1",
     # Publică metricile HTTP pe /metrics pentru Prometheus.
     "prometheus-fastapi-instrumentator>=8.1.0",
     # Driverul PostgreSQL: deschide conexiunea și vorbește protocolul bazei.
