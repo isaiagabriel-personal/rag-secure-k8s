@@ -26,6 +26,9 @@ dependencies = [
     # Extra [binary] aduce driverul gata compilat, împreună cu biblioteca de
     # sistem a PostgreSQL (libpq), ca imaginea să nu aibă nevoie de ea separat.
     "psycopg[binary]>=3.3.9",
+    # Tokenul de acces: semnează și verifică JWT-ul primit de utilizator la
+    # autentificare.
+    "pyjwt>=2.15.1",
     # Stratul de lucru cu baza de date: ține conexiunile și tranzacțiile.
     # Alembic e construit peste el.
     "sqlalchemy>=2.1.9",

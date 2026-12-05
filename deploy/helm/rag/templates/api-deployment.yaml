@@ -52,6 +52,15 @@ spec:
             # probele de mai jos îl folosesc în locul cifrei.
             - name: http
               containerPort: 8000
+          # Variabilele de mediu ale containerului.
+          env:
+            # Cheia cu care api semnează și verifică tokenurile de acces. Nu e
+            # scrisă în chart: e citită din Secret la pornirea podului.
+            - name: JWT_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.api.jwtSigningKeySecret.name }}
+                  key: {{ .Values.api.jwtSigningKeySecret.key }}
           # Liveness: „procesul mai răspunde?". Dacă proba eșuează de
           # failureThreshold ori la rând, kubelet-ul repornește containerul.
           livenessProbe:

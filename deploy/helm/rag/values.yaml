@@ -16,6 +16,12 @@ api:
     # Nu are valoare implicită; se dă la instalare cu
     # --set api.image.tag=<sha>, altfel instalarea se oprește cu eroare.
     tag: ""
+  # Secretul din care se citește cheia de semnare a tokenurilor de acces.
+  # Secretul nu face parte din chart: există dinainte în namespace, iar aici
+  # e doar numit.
+  jwtSigningKeySecret:
+    name: jwt
+    key: signing-key
 
 # Setările serviciului worker.
 worker:

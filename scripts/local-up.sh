@@ -140,7 +140,16 @@ if ! kubectl --context "$CONTEXT" -n rag get secret rabbitmq >/dev/null 2>&1; th
     --from-literal=password="$(openssl rand -hex 24)"
 fi
 
-# --- 10. Aplicația ---
+# --- 10. Cheia de semnare a tokenurilor ---
+# Secretul „jwt" ține, sub cheia „signing-key", cheia cu care api semnează și
+# verifică tokenurile de acces. E creat o singură dată; unul existent e
+# păstrat, altfel tokenurile deja date ar deveni invalide.
+if ! kubectl --context "$CONTEXT" -n rag get secret jwt >/dev/null 2>&1; then
+  kubectl --context "$CONTEXT" -n rag create secret generic jwt \
+    --from-literal=signing-key="$(openssl rand -hex 32)"
+fi
+
+# --- 11. Aplicația ---
 # Chart-ul aplicației rulează întâi migrările bazei de date, apoi pornește
 # RabbitMQ, api și worker. Dacă migrările eșuează, instalarea se oprește.
 # --wait așteaptă până când toate podurile trec probele de pregătire.
