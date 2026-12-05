@@ -13,10 +13,13 @@ Rutele de infrastructură, folosite de Kubernetes și de Prometheus:
 Pornit de uvicorn: uvicorn app.main:app --host 0.0.0.0 --port 8000
 """
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from prometheus_fastapi_instrumentator import Instrumentator
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app import auth
+from app.db import get_engine
 
 # Aplicația. uvicorn o găsește după numele „app" (app.main:app).
 app = FastAPI()
@@ -39,6 +42,11 @@ def healthz():
 @app.get("/readyz")
 def readyz():
     # Readiness. Dacă nu răspunde 200, Kubernetes nu mai trimite cereri spre
-    # acest pod, dar nu-l repornește. Serviciul nu are încă dependențe externe,
-    # deci răspunde mereu 200.
+    # acest pod, dar nu-l repornește. Podul e gata doar dacă ajunge la baza
+    # de date: o întreabă ceva ce nu atinge nicio tabelă.
+    try:
+        with get_engine().begin() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503, detail="Baza de date nu răspunde.")
     return {"status": "ready"}

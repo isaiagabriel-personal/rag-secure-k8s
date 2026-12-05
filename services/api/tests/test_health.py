@@ -1,7 +1,8 @@
 """Testele serviciului api pentru rutele de infrastructură.
 
-Rulează fără server pornit și fără rețea: TestClient apelează aplicația
-direct, în memorie. Se rulează cu: uv run pytest   (din services/api)
+Rulează fără server pornit: TestClient apelează aplicația direct, în
+memorie. /readyz întreabă baza de date, deci testele se rulează cu:
+scripts/test-api.sh   (din rădăcina repo-ului)
 """
 
 from fastapi.testclient import TestClient
@@ -20,7 +21,7 @@ def test_healthz():
 
 
 def test_readyz():
-    # Readiness: rută separată de /healthz, cu alt răspuns.
+    # Readiness: cu baza de date pornită, podul e gata.
     response = client.get("/readyz")
     assert response.status_code == 200
     assert response.json() == {"status": "ready"}
