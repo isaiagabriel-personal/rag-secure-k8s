@@ -4,13 +4,15 @@ Au nevoie de o bază de date PostgreSQL cu migrările aplicate. Se rulează cu:
 scripts/test-api.sh   (din rădăcina repo-ului)
 """
 
+import uuid
+
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.db import get_engine
 from app.main import app
 from app.passwords import password_matches
-from app.tokens import read_access_token
+from app.tokens import create_access_token, read_access_token
 
 # Client de test legat direct de aplicație.
 client = TestClient(app)
@@ -123,4 +125,40 @@ def test_login_cu_adresa_fara_cont_este_refuzat():
         "/api/auth/login",
         json={"email": "lipsa@test.invalid", "password": "alta-parola-22"},
     )
+    assert response.status_code == 401
+
+
+def test_me_intoarce_contul_din_token():
+    client.post(
+        "/api/auth/register",
+        json={
+            "email": "eu@test.invalid",
+            "display_name": "Eu",
+            "password": "parola-de-proba-1",
+        },
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "eu@test.invalid", "password": "parola-de-proba-1"},
+    )
+    token = login.json()["access_token"]
+    response = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": str(find_user("eu@test.invalid").id),
+        "email": "eu@test.invalid",
+        "display_name": "Eu",
+        "is_admin": False,
+    }
+
+
+def test_me_fara_token_este_refuzat():
+    response = client.get("/api/auth/me")
+    assert response.status_code == 401
+
+
+def test_me_cu_tokenul_unui_cont_inexistent_este_refuzat():
+    # Token semnat corect, pentru un identificator care nu e în tabela users.
+    token = create_access_token(str(uuid.uuid4()))
+    response = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401

@@ -61,3 +61,10 @@ pythonpath = ["."]
 # fără această setare ar ghici după folderul din care e rulat și ar da
 # rezultate diferite din rădăcina repo-ului față de services/api.
 src = ["."]
+
+# Regula B008 a lui ruff respinge un apel de funcție pus ca valoare implicită
+# a unui parametru, fiindcă Python l-ar rula o singură dată, la definirea
+# funcției. Depends face excepție: FastAPI citește valoarea și rulează funcția
+# numită în ea la fiecare cerere.
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends"]

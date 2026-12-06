@@ -1,12 +1,12 @@
 """Rutele de autentificare."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import text
+from sqlalchemy import Row, text
 
 from app.db import get_engine
 from app.passwords import DUMMY_HASH, hash_password, password_matches
-from app.tokens import create_access_token
+from app.tokens import create_access_token, read_access_token
 
 # Grupul rutelor din acest fișier; app/main.py îl adaugă la aplicație.
 router = APIRouter()
@@ -80,3 +80,42 @@ def login(body: LoginRequest):
     if not password_ok:
         raise HTTPException(status_code=401, detail="Adresă sau parolă greșită.")
     return {"access_token": create_access_token(str(user.id)), "token_type": "bearer"}
+
+
+def current_user(authorization: str | None = Header(default=None)) -> Row:
+    """Întoarce contul al cărui token de acces a fost trimis, sau refuză cu 401.
+
+    Rutele protejate o primesc prin Depends: FastAPI o rulează înaintea rutei
+    și îi dă rutei contul întors.
+    """
+    # Tokenul vine în antetul Authorization, după cuvântul „Bearer".
+    if authorization is None or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Lipsește tokenul de acces.")
+    user_id = read_access_token(authorization.removeprefix("Bearer "))
+    if user_id is None:
+        raise HTTPException(
+            status_code=401, detail="Token de acces invalid sau expirat."
+        )
+    with get_engine().begin() as connection:
+        user = connection.execute(
+            text("SELECT id, email, display_name, is_admin FROM users WHERE id = :id"),
+            {"id": user_id},
+        ).fetchone()
+    if user is None:
+        # Tokenul e valid, dar contul nu mai există. Răspunsul e cel de la
+        # tokenul invalid, ca să nu spună că acel cont a existat.
+        raise HTTPException(
+            status_code=401, detail="Token de acces invalid sau expirat."
+        )
+    return user
+
+
+@router.get("/api/auth/me")
+def me(user: Row = Depends(current_user)):
+    """Întoarce datele contului autentificat."""
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "display_name": user.display_name,
+        "is_admin": user.is_admin,
+    }
