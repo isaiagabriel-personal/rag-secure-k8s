@@ -22,6 +22,15 @@ api:
   jwtSigningKeySecret:
     name: jwt
     key: signing-key
+  # Limita de cereri pe rutele de autentificare (/api/auth), aplicată de
+  # Traefik fiecărei adrese IP în parte. E ca o găleată cu jetoane: fiecare
+  # cerere ia unul, iar cererile sosite cu găleata goală sunt refuzate.
+  authRateLimit:
+    # Câte jetoane se adaugă în fiecare interval „period".
+    average: 10
+    period: 1m
+    # Câte jetoane încap în găleată: atâtea cereri pot trece una după alta.
+    burst: 10
 
 # Setările serviciului worker.
 worker:

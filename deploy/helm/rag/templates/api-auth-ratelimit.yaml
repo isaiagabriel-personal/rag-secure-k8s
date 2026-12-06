@@ -1,0 +1,21 @@
+# Limita de cereri pentru rutele de autentificare.
+#
+# Un Middleware este un obiect din tipurile proprii Traefik: o piesă pe care
+# Traefik o pune între intrarea în cluster și un serviciu. Aceasta numără
+# cererile fiecărei adrese IP și le refuză pe cele care depășesc limita,
+# înainte ca ele să ajungă la api.
+#
+# Singur nu face nimic: se aplică doar cererilor de pe regulile care îl
+# numesc (api-httproute.yaml). Numărătoarea stă în memoria lui Traefik.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: auth-rate-limit
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Fără alt criteriu scris aici, cererile se numără după adresa de la care
+  # vine conexiunea.
+  rateLimit:
+    average: {{ .Values.api.authRateLimit.average }}
+    period: {{ .Values.api.authRateLimit.period }}
+    burst: {{ .Values.api.authRateLimit.burst }}

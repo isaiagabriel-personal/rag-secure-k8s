@@ -85,7 +85,7 @@ Toate sunt în namespace-ul `rag`, în afară de Traefik și de monitorizare.
 | PostgreSQL 16 cu pgvector | `postgres:5432`, baza `rag` | administrator `postgres`, parola în Secretul `postgres`; `api` se conectează ca `app_user`, parola în Secretul `postgres-app-user` |
 | Azurite (stocare de fișiere) | `azurite:10000` | cont `raglocal`; Secretul `azurite` |
 | RabbitMQ | `rabbitmq:5672`; pagina de administrare pe `15672` | utilizator `rag`; parola în Secretul `rabbitmq` |
-| Traefik | intrarea HTTP în cluster, `127.0.0.1:8080` | |
+| Traefik | intrarea HTTP în cluster, `127.0.0.1:8080` | limitează cererile spre `/api/auth` (cifrele: `api.authRateLimit` în `values.yaml`); peste limită răspunde `429` |
 | Prometheus, Grafana | namespace-ul `monitoring` | |
 
 Parolele sunt generate aleator la prima pornire și există doar în cluster.

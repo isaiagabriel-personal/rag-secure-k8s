@@ -20,6 +20,24 @@ spec:
     - name: {{ .Values.gateway.name }}
       namespace: {{ .Values.gateway.namespace }}
   rules:
+    # Rutele de autentificare trec întâi prin limita de cereri. Când o cale
+    # se potrivește cu mai multe reguli, se aplică cea cu prefixul mai lung,
+    # deci /api/auth/login ajunge aici, nu la regula pentru /api.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/auth
+      # ExtensionRef: aplică cererii o piesă din afara standardului Gateway
+      # API, aici Middleware-ul din api-auth-ratelimit.yaml.
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: auth-rate-limit
+      backendRefs:
+        - name: api
+          port: 8000
     # PathPrefix compară pe segmente de cale: se potrivesc /api și /api/v1/ask,
     # dar nu și /apix.
     - matches:
