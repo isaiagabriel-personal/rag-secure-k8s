@@ -1,11 +1,12 @@
 """Rutele de autentificare."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from app.db import get_engine
-from app.passwords import hash_password
+from app.passwords import DUMMY_HASH, hash_password, password_matches
+from app.tokens import create_access_token
 
 # Grupul rutelor din acest fișier; app/main.py îl adaugă la aplicație.
 router = APIRouter()
@@ -48,3 +49,34 @@ def register(body: RegisterRequest):
     return {
         "detail": "Dacă adresa nu avea deja cont, contul a fost creat. Autentifică-te."
     }
+
+
+class LoginRequest(BaseModel):
+    """Datele trimise la autentificare."""
+
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=128)
+
+
+@router.post("/api/auth/login")
+def login(body: LoginRequest):
+    """Întoarce un token de acces dacă adresa și parola se potrivesc.
+
+    Răspunsul de refuz e același, ca mesaj și ca durată, fie că adresa nu
+    are cont, fie că parola e greșită.
+    """
+    with get_engine().begin() as connection:
+        user = connection.execute(
+            text("SELECT id, password_hash FROM users WHERE email = :email"),
+            {"email": body.email.lower()},
+        ).fetchone()
+    if user is None:
+        # Adresa nu are cont: comparația se face oricum, cu amprenta de
+        # umplutură, și nu poate reuși.
+        password_matches(body.password, DUMMY_HASH)
+        password_ok = False
+    else:
+        password_ok = password_matches(body.password, user.password_hash)
+    if not password_ok:
+        raise HTTPException(status_code=401, detail="Adresă sau parolă greșită.")
+    return {"access_token": create_access_token(str(user.id)), "token_type": "bearer"}

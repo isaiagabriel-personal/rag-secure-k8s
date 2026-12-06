@@ -56,6 +56,8 @@ done
 
 # Adresa bazei de test, citită de app/db.py.
 export DB_HOST=127.0.0.1 DB_PORT="$PORT" DB_NAME=rag
+# Cheia cu care sunt semnate tokenurile în teste, generată la fiecare rulare.
+export JWT_SIGNING_KEY="$(openssl rand -hex 32)"
 cd "$REPO/services/api"
 
 # --- 2. Migrările, ca administrator ---

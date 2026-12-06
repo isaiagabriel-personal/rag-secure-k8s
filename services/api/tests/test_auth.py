@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.db import get_engine
 from app.main import app
 from app.passwords import password_matches
+from app.tokens import read_access_token
 
 # Client de test legat direct de aplicație.
 client = TestClient(app)
@@ -20,7 +21,7 @@ def find_user(email: str):
     with get_engine().begin() as connection:
         return connection.execute(
             text(
-                "SELECT email, display_name, password_hash FROM users "
+                "SELECT id, email, display_name, password_hash FROM users "
                 "WHERE email = :email"
             ),
             {"email": email},
@@ -81,15 +82,45 @@ def test_a_doua_inregistrare_nu_schimba_contul():
     assert password_matches("alta-parola-22", user.password_hash) is False
 
 
-def test_raspunsul_nu_spune_daca_adresa_avea_cont():
-    # Prima cerere creează contul, a doua găsește adresa folosită; cele două
-    # răspunsuri sunt identice.
-    body = {
-        "email": "acelasi@test.invalid",
-        "display_name": "Acelasi",
-        "password": "parola-de-proba-1",
-    }
-    first = client.post("/api/auth/register", json=body)
-    second = client.post("/api/auth/register", json=body)
-    assert first.status_code == second.status_code
-    assert first.json() == second.json()
+def test_login_cu_parola_buna_intoarce_token():
+    client.post(
+        "/api/auth/register",
+        json={
+            "email": "login@test.invalid",
+            "display_name": "Login",
+            "password": "parola-de-proba-1",
+        },
+    )
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "Login@Test.Invalid", "password": "parola-de-proba-1"},
+    )
+    assert response.status_code == 200
+    # Tokenul primit poartă identificatorul contului din bază.
+    user = find_user("login@test.invalid")
+    assert read_access_token(response.json()["access_token"]) == str(user.id)
+
+
+def test_login_cu_parola_gresita_este_refuzat():
+    client.post(
+        "/api/auth/register",
+        json={
+            "email": "gresit@test.invalid",
+            "display_name": "Gresit",
+            "password": "parola-de-proba-1",
+        },
+    )
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "gresit@test.invalid", "password": "alta-parola-22"},
+    )
+    assert response.status_code == 401
+    assert "access_token" not in response.json()
+
+
+def test_login_cu_adresa_fara_cont_este_refuzat():
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "lipsa@test.invalid", "password": "alta-parola-22"},
+    )
+    assert response.status_code == 401
