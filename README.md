@@ -19,7 +19,7 @@ Urcarea documentelor, căutarea, răspunsurile și interfața web nu sunt scrise
 
 | Componentă | Rol | Stadiu |
 | --- | --- | --- |
-| `api` | serviciul HTTP al aplicației | pornește; are rutele de stare și metrici, înregistrarea unui cont, autentificarea (token de acces, plus token de reîmprospătare într-un cookie), reîmprospătarea, ieșirea și ruta protejată `/api/auth/me` |
+| `api` | serviciul HTTP al aplicației | pornește; are rutele de stare și metrici, înregistrarea unui cont, autentificarea (token de acces, plus token de reîmprospătare într-un cookie), reîmprospătarea, ieșirea, ruta protejată `/api/auth/me` și comanda care creează contul de administrator |
 | `worker` | prelucrarea documentelor în fundal | pornește; nu prelucrează încă nimic |
 | `web` | interfața | nescrisă |
 | PostgreSQL + pgvector | datele, căutarea pe cuvinte și pe vectori | rulează; schema e creată prin migrări |
@@ -153,6 +153,19 @@ scripts/local-up.sh      # o instalează la loc, din imaginile publicate
 ```
 
 Tilt lucrează doar pe clusterul `k3d-licenta`.
+
+### Contul de administrator
+
+Nicio rută nu poate face un cont administrator. Contul se creează cu o
+comandă rulată în podul `api`, de cine are acces la cluster; parola e
+cerută la tastatură:
+
+```
+kubectl -n rag exec -it deploy/api -- \
+  /app/.venv/bin/python -m app.create_admin adresa@exemplu.ro "Nume afișat"
+```
+
+Dacă adresa are deja cont, comanda nu schimbă nimic și spune asta.
 
 ### Schema bazei de date
 
