@@ -1,15 +1,26 @@
 """Rutele de autentificare."""
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import Row, text
 
 from app.db import get_engine
 from app.passwords import DUMMY_HASH, hash_password, password_matches
-from app.tokens import create_access_token, read_access_token
+from app.tokens import (
+    REFRESH_TOKEN_DAYS,
+    create_access_token,
+    hash_refresh_token,
+    new_refresh_token,
+    read_access_token,
+)
 
 # Grupul rutelor din acest fișier; app/main.py îl adaugă la aplicație.
 router = APIRouter()
+
+# Numele cookie-ului în care browserul ține tokenul de reîmprospătare.
+REFRESH_COOKIE = "refresh_token"
 
 
 class RegisterRequest(BaseModel):
@@ -58,9 +69,44 @@ class LoginRequest(BaseModel):
     password: str = Field(max_length=128)
 
 
+def issue_refresh_token(connection, response: Response, user_id) -> None:
+    """Emite un token de reîmprospătare: amprenta în bază, tokenul în cookie.
+
+    connection este conexiunea deschisă de rută; inserarea face parte din
+    tranzacția ei.
+    """
+    token = new_refresh_token()
+    connection.execute(
+        text(
+            "INSERT INTO refresh_tokens (token_hash, user_id, expires_at) "
+            "VALUES (:token_hash, :user_id, :expires_at)"
+        ),
+        {
+            "token_hash": hash_refresh_token(token),
+            "user_id": user_id,
+            "expires_at": datetime.now(UTC) + timedelta(days=REFRESH_TOKEN_DAYS),
+        },
+    )
+    # httponly: codul din pagină nu poate citi cookie-ul. secure: browserul
+    # îl trimite doar pe HTTPS. samesite strict: doar la cererile pornite din
+    # pagina aplicației. path: doar la rutele de autentificare. max_age: cât
+    # îl păstrează browserul, în secunde.
+    response.set_cookie(
+        key=REFRESH_COOKIE,
+        value=token,
+        max_age=REFRESH_TOKEN_DAYS * 24 * 3600,
+        path="/api/auth",
+        httponly=True,
+        secure=True,
+        samesite="strict",
+    )
+
+
 @router.post("/api/auth/login")
-def login(body: LoginRequest):
+def login(body: LoginRequest, response: Response):
     """Întoarce un token de acces dacă adresa și parola se potrivesc.
+
+    Tokenul de reîmprospătare pleacă în același răspuns, într-un cookie.
 
     Răspunsul de refuz e același, ca mesaj și ca durată, fie că adresa nu
     are cont, fie că parola e greșită.
@@ -79,7 +125,73 @@ def login(body: LoginRequest):
         password_ok = password_matches(body.password, user.password_hash)
     if not password_ok:
         raise HTTPException(status_code=401, detail="Adresă sau parolă greșită.")
+    with get_engine().begin() as connection:
+        # Tokenurile expirate ale contului nu mai folosesc la nimic.
+        connection.execute(
+            text(
+                "DELETE FROM refresh_tokens "
+                "WHERE user_id = :user_id AND expires_at < now()"
+            ),
+            {"user_id": user.id},
+        )
+        issue_refresh_token(connection, response, user.id)
     return {"access_token": create_access_token(str(user.id)), "token_type": "bearer"}
+
+
+@router.post("/api/auth/refresh")
+def refresh(response: Response, refresh_token: str | None = Cookie(default=None)):
+    """Schimbă tokenul de reîmprospătare din cookie pe un token de acces nou.
+
+    Tokenul primit e șters și în locul lui e emis altul: fiecare token de
+    reîmprospătare poate fi folosit o singură dată.
+    """
+    # Parametrul refresh_token e completat din cookie-ul cu același nume
+    # (REFRESH_COOKIE).
+    if refresh_token is None:
+        raise HTTPException(
+            status_code=401, detail="Sesiune expirată. Autentifică-te din nou."
+        )
+    with get_engine().begin() as connection:
+        # Verificarea și ștergerea sunt o singură comandă: din două cereri
+        # sosite în același timp cu același token, doar una șterge rândul și
+        # primește user_id; cealaltă nu primește nimic.
+        row = connection.execute(
+            text(
+                "DELETE FROM refresh_tokens "
+                "WHERE token_hash = :token_hash AND expires_at > now() "
+                "RETURNING user_id"
+            ),
+            {"token_hash": hash_refresh_token(refresh_token)},
+        ).fetchone()
+        if row is not None:
+            issue_refresh_token(connection, response, row.user_id)
+    if row is None:
+        # Token necunoscut, expirat sau deja folosit: același răspuns.
+        raise HTTPException(
+            status_code=401, detail="Sesiune expirată. Autentifică-te din nou."
+        )
+    return {
+        "access_token": create_access_token(str(row.user_id)),
+        "token_type": "bearer",
+    }
+
+
+@router.post("/api/auth/logout")
+def logout(response: Response, refresh_token: str | None = Cookie(default=None)):
+    """Anulează tokenul de reîmprospătare din cookie și cere ștergerea cookie-ului.
+
+    Răspunsul e același și când cookie-ul lipsește sau tokenul nu e cunoscut.
+    """
+    if refresh_token is not None:
+        with get_engine().begin() as connection:
+            connection.execute(
+                text("DELETE FROM refresh_tokens WHERE token_hash = :token_hash"),
+                {"token_hash": hash_refresh_token(refresh_token)},
+            )
+    # Calea e cea cu care a fost setat cookie-ul; browserul îl șterge doar
+    # dacă se potrivește.
+    response.delete_cookie(key=REFRESH_COOKIE, path="/api/auth")
+    return {"detail": "Sesiune închisă."}
 
 
 def current_user(authorization: str | None = Header(default=None)) -> Row:

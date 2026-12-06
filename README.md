@@ -19,7 +19,7 @@ Urcarea documentelor, căutarea, răspunsurile și interfața web nu sunt scrise
 
 | Componentă | Rol | Stadiu |
 | --- | --- | --- |
-| `api` | serviciul HTTP al aplicației | pornește; are rutele de stare și metrici, înregistrarea unui cont, autentificarea (întoarce un token de acces) și ruta protejată `/api/auth/me` |
+| `api` | serviciul HTTP al aplicației | pornește; are rutele de stare și metrici, înregistrarea unui cont, autentificarea (token de acces, plus token de reîmprospătare într-un cookie), reîmprospătarea, ieșirea și ruta protejată `/api/auth/me` |
 | `worker` | prelucrarea documentelor în fundal | pornește; nu prelucrează încă nimic |
 | `web` | interfața | nescrisă |
 | PostgreSQL + pgvector | datele, căutarea pe cuvinte și pe vectori | rulează; schema e creată prin migrări |
@@ -172,7 +172,7 @@ export APP_USER_PASSWORD="$(kubectl --context k3d-licenta -n rag get secret post
 uv run alembic upgrade head                              # aplică migrările neaplicate
 uv run alembic current                                   # la ce migrare e baza
 uv run alembic downgrade -1                              # desface ultima migrare
-uv run alembic revision --rev-id 0006 -m "descriere"     # creează o migrare nouă
+uv run alembic revision --rev-id 0007 -m "descriere"     # creează o migrare nouă
 ```
 
 ### Pipeline

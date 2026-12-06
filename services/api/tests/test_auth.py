@@ -6,28 +6,11 @@ scripts/test-api.sh   (din rădăcina repo-ului)
 
 import uuid
 
-from fastapi.testclient import TestClient
-from sqlalchemy import text
-
-from app.db import get_engine
-from app.main import app
 from app.passwords import password_matches
 from app.tokens import create_access_token, read_access_token
+from tests.helpers import find_user, new_client
 
-# Client de test legat direct de aplicație.
-client = TestClient(app)
-
-
-def find_user(email: str):
-    """Întoarce rândul din users cu adresa dată, sau None dacă nu există."""
-    with get_engine().begin() as connection:
-        return connection.execute(
-            text(
-                "SELECT id, email, display_name, password_hash FROM users "
-                "WHERE email = :email"
-            ),
-            {"email": email},
-        ).fetchone()
+client = new_client()
 
 
 def test_inregistrarea_creeaza_contul():

@@ -1,9 +1,15 @@
-"""Tokenul de acces: crearea lui la autentificare și verificarea la fiecare cerere.
+"""Tokenurile: cel de acces și cel de reîmprospătare.
 
+Tokenul de acces însoțește fiecare cerere și e verificat după semnătură.
 Cheia de semnare vine din variabila de mediu JWT_SIGNING_KEY.
+
+Tokenul de reîmprospătare e un șir aleator, valabil cât timp amprenta lui
+se află în tabela refresh_tokens.
 """
 
+import hashlib
 import os
+import secrets
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -12,6 +18,8 @@ import jwt
 ACCESS_TOKEN_MINUTES = 15
 # Algoritmul de semnare: HMAC-SHA256, cu aceeași cheie la semnare și la verificare.
 ALGORITHM = "HS256"
+# Câte zile e valabil un token de reîmprospătare.
+REFRESH_TOKEN_DAYS = 7
 
 
 def create_access_token(user_id: str) -> str:
@@ -37,3 +45,14 @@ def read_access_token(token: str) -> str | None:
         # Semnătură greșită, token expirat, text stricat sau câmp lipsă.
         return None
     return payload["sub"]
+
+
+def new_refresh_token() -> str:
+    """Întoarce un token de reîmprospătare nou: un șir aleator, imposibil de ghicit."""
+    # 32 de octeți aleatori, scriși doar cu litere, cifre, „-" și „_".
+    return secrets.token_urlsafe(32)
+
+
+def hash_refresh_token(token: str) -> str:
+    """Întoarce amprenta SHA-256 a tokenului, forma păstrată în refresh_tokens."""
+    return hashlib.sha256(token.encode()).hexdigest()
