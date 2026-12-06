@@ -156,4 +156,6 @@ spec:
               # La depășire, containerul e oprit de nucleu (OOMKilled) și repornit.
               # Limitează efectul unei scurgeri de memorie sau al unui atac
               # care urmărește consumul resurselor nodului.
+              # Numărul de calcule Argon2 simultane din app/passwords.py
+              # (MAX_PARALLEL_HASHES) e socotit după această valoare.
               memory: 256Mi

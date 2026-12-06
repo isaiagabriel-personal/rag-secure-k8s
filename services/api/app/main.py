@@ -13,7 +13,9 @@ Rutele de infrastructură, folosite de Kubernetes și de Prometheus:
 Pornit de uvicorn: uvicorn app.main:app --host 0.0.0.0 --port 8000
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -30,6 +32,18 @@ Instrumentator().instrument(app).expose(app)
 
 # Rutele de autentificare.
 app.include_router(auth.router)
+
+
+@app.exception_handler(RequestValidationError)
+def validation_error(request: Request, error: RequestValidationError):
+    # Chemată de FastAPI când o cerere nu respectă regulile rutei (de exemplu
+    # o parolă prea scurtă). Răspunsul are forma celui implicit, fără câmpul
+    # „input": valoarea respinsă poate fi o parolă și nu se trimite înapoi.
+    details = [
+        {"type": item["type"], "loc": item["loc"], "msg": item["msg"]}
+        for item in error.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": details})
 
 
 @app.get("/healthz")

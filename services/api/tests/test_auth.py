@@ -67,6 +67,22 @@ def test_a_doua_inregistrare_nu_schimba_contul():
     assert password_matches("alta-parola-22", user.password_hash) is False
 
 
+def test_raspunsul_de_refuz_nu_contine_parola_trimisa():
+    # Parola e prea scurtă, deci cererea e respinsă înainte de rută.
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "scurt@test.invalid",
+            "display_name": "Parola Scurta",
+            "password": "pisica7",
+        },
+    )
+    assert response.status_code == 422
+    # Răspunsul spune la ce câmp e greșeala, fără valoarea respinsă.
+    assert response.json()["detail"][0]["loc"] == ["body", "password"]
+    assert "pisica7" not in response.text
+
+
 def test_login_cu_parola_buna_intoarce_token():
     client.post(
         "/api/auth/register",
