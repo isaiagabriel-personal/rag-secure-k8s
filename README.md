@@ -188,7 +188,7 @@ export APP_USER_PASSWORD="$(kubectl --context k3d-licenta -n rag get secret post
 uv run alembic upgrade head                              # aplică migrările neaplicate
 uv run alembic current                                   # la ce migrare e baza
 uv run alembic downgrade -1                              # desface ultima migrare
-uv run alembic revision --rev-id 0007 -m "descriere"     # creează o migrare nouă
+uv run alembic revision --rev-id 0008 -m "descriere"     # creează o migrare nouă
 ```
 
 ### Pipeline
