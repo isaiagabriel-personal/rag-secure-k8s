@@ -33,8 +33,9 @@ api:
     burst: 10
   # Cât încape în dosarul temporar /tmp al fiecărui pod. Acolo stă un fișier
   # încărcat din clipa în care sosește până e scris în stocare. Valoarea
-  # acoperă trei fișiere de mărimea maximă admisă (MAX_UPLOAD_BYTES din
-  # app/main.py) primite în același timp de un pod.
+  # acoperă cele trei încărcări pe care un pod le primește în același timp
+  # (MAX_PARALLEL_UPLOADS din app/main.py), fiecare de mărimea maximă admisă
+  # (MAX_UPLOAD_BYTES, 300 MB).
   tmpSizeLimit: 1Gi
 
 # Setările serviciului worker.

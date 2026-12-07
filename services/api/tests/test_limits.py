@@ -5,7 +5,8 @@ Cererile sunt refuzate înaintea rutei, deci testele nu ating baza de date.
 
 import uuid
 
-from app.main import MAX_BODY_BYTES
+from app.main import MAX_BODY_BYTES, MAX_PARALLEL_UPLOADS, upload_slots
+from app.tokens import create_access_token
 from tests.helpers import new_client
 
 client = new_client()
@@ -40,3 +41,22 @@ def test_incarcarea_fara_token_este_refuzata():
         files={"file": ("document.pdf", b"%PDF-1.7 continut de proba")},
     )
     assert response.status_code == 401
+
+
+def test_incarcarea_peste_plafon_este_refuzata():
+    # Token valid ca semnătură; contul din el nu trebuie să existe, fiindcă
+    # cererea e judecată înaintea rutei.
+    headers = {"Authorization": f"Bearer {create_access_token(str(uuid.uuid4()))}"}
+    path = f"/api/knowledge-bases/{uuid.uuid4()}/documents"
+    upload = {"file": ("document.pdf", b"%PDF-1.7 continut de proba")}
+    # Ocupă toate locurile, ca și cum atâtea încărcări ar fi în lucru.
+    for _ in range(MAX_PARALLEL_UPLOADS):
+        upload_slots.acquire()
+    try:
+        response = client.post(path, files=upload, headers=headers)
+    finally:
+        for _ in range(MAX_PARALLEL_UPLOADS):
+            upload_slots.release()
+    assert response.status_code == 503
+    # Cu locurile libere, aceeași cerere trece de plafon.
+    assert client.post(path, files=upload, headers=headers).status_code != 503

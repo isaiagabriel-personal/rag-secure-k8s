@@ -14,6 +14,8 @@ Rutele de infrastructură, folosite de Kubernetes și de Prometheus:
 Pornit de uvicorn: uvicorn app.main:app --host 0.0.0.0 --port 8000
 """
 
+import threading
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -42,6 +44,13 @@ app.include_router(knowledge_bases.router)
 MAX_BODY_BYTES = 256 * 1024
 # Mărimea maximă a unui document încărcat.
 MAX_UPLOAD_BYTES = 300 * 1024 * 1024
+# Câte încărcări primește un pod în același timp. Fiecare ține un fișier în
+# dosarul temporar /tmp, deci MAX_PARALLEL_UPLOADS × MAX_UPLOAD_BYTES trebuie
+# să rămână sub mărimea dosarului (api.tmpSizeLimit din valorile chart-ului).
+MAX_PARALLEL_UPLOADS = 3
+# Semafor: un numărător de locuri libere. O încărcare ia un loc la sosire și
+# îl dă înapoi când ruta ei a terminat.
+upload_slots = threading.Semaphore(MAX_PARALLEL_UPLOADS)
 
 
 # Middleware: funcție prin care trece fiecare cerere înainte să ajungă la
@@ -75,6 +84,24 @@ async def check_before_body(request: Request, call_next):
         return JSONResponse(
             status_code=413, content={"detail": "Cererea este prea mare."}
         )
+    if is_upload:
+        # acquire(blocking=False) ia un loc fără să aștepte și întoarce False
+        # dacă nu e niciunul liber. O încărcare fără loc e refuzată pe loc: cât
+        # ar aștepta această funcție, podul nu ar mai răspunde niciunei cereri.
+        if not upload_slots.acquire(blocking=False):
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "detail": "Prea multe încărcări în același timp. Încearcă din nou."
+                },
+                # După câte secunde merită reîncercat.
+                headers={"Retry-After": "30"},
+            )
+        # finally: locul e dat înapoi și dacă ruta se încheie cu eroare.
+        try:
+            return await call_next(request)
+        finally:
+            upload_slots.release()
     # call_next trimite cererea mai departe, la rută, și întoarce răspunsul ei.
     return await call_next(request)
 
