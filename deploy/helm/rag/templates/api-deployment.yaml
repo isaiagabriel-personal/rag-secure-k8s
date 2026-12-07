@@ -77,6 +77,17 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.database.appUserPasswordSecret.name }}
                   key: {{ .Values.database.appUserPasswordSecret.key }}
+            # Variabilele din care app/storage.py se conectează la stocarea de
+            # fișiere. Textul de conectare conține cheia contului de stocare,
+            # deci e citit din Secret la pornirea podului.
+            - name: BLOB_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.storage.connectionStringSecret.name }}
+                  key: {{ .Values.storage.connectionStringSecret.key }}
+            # Containerul din stocare în care stau fișierele aplicației.
+            - name: BLOB_CONTAINER
+              value: {{ .Values.storage.container | quote }}
           # Liveness: „procesul mai răspunde?". Dacă proba eșuează de
           # failureThreshold ori la rând, kubelet-ul repornește containerul.
           livenessProbe:

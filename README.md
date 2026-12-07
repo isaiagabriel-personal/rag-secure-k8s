@@ -83,7 +83,7 @@ Toate sunt în namespace-ul `rag`, în afară de Traefik și de monitorizare.
 | --- | --- | --- |
 | `api` | `api:8000`; din afară, `http://127.0.0.1:8080/api/...` | |
 | PostgreSQL 16 cu pgvector | `postgres:5432`, baza `rag` | administrator `postgres`, parola în Secretul `postgres`; `api` se conectează ca `app_user`, parola în Secretul `postgres-app-user` |
-| Azurite (stocare de fișiere) | `azurite:10000` | cont `raglocal`; Secretul `azurite` |
+| Azurite (stocare de fișiere) | `azurite:10000` | cont `raglocal`; Secretul `azurite`, din care `api` își citește textul de conectare; fișierele stau în containerul `documents` |
 | RabbitMQ | `rabbitmq:5672`; pagina de administrare pe `15672` | utilizator `rag`; parola în Secretul `rabbitmq` |
 | Traefik | intrarea HTTP în cluster, `127.0.0.1:8080` | limitează cererile spre `/api/auth` (cifrele: `api.authRateLimit` în `values.yaml`); peste limită răspunde `429` |
 | Prometheus, Grafana | namespace-ul `monitoring` | |

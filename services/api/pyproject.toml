@@ -53,17 +53,20 @@ dev = [
     "ruff>=0.17.6",
 ]
 
-# Setări pentru pytest: adaugă services/api în calea de import,
-# ca testele să poată scrie „from app.main import app".
+# Setări pentru pytest: adaugă în calea de import services/api, ca testele
+# să poată scrie „from app.main import app", și services/, ca app să poată
+# importa codul comun („from common.blob_store import BlobStore"). În imagine
+# nu e nevoie: app și common stau amândouă în /app.
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", ".."]
 # Setări pentru ruff.
 [tool.ruff]
 # Unde se află codul proiectului, relativ la acest fișier. Ruff folosește
 # asta ca să deosebească importurile proprii (app) de bibliotecile externe;
 # fără această setare ar ghici după folderul din care e rulat și ar da
 # rezultate diferite din rădăcina repo-ului față de services/api.
-src = ["."]
+# „..": acolo se află common, codul folosit de mai multe servicii.
+src = [".", ".."]
 
 # Regula B008 a lui ruff respinge un apel de funcție pus ca valoare implicită
 # a unui parametru, fiindcă Python l-ar rula o singură dată, la definirea

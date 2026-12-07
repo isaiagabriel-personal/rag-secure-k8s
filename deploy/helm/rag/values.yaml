@@ -78,6 +78,19 @@ database:
     name: postgres-app-user
     key: password
 
+# Stocarea de fișiere în care api scrie documentele încărcate.
+# Valorile implicite sunt cele ale clusterului local (deploy/local/azurite.yaml).
+storage:
+  # Containerul: grupul în care stau toate fișierele aplicației. Dacă nu
+  # există, api îl creează la prima folosire.
+  container: documents
+  # Secretul din care se citește textul de conectare: adresa stocării, numele
+  # contului și cheia lui. Secretul nu face parte din chart: există dinainte
+  # în namespace, iar aici e doar numit.
+  connectionStringSecret:
+    name: azurite
+    key: connection-string
+
 # Coada de mesaje RabbitMQ, pornită de acest chart.
 rabbitmq:
   # Imaginea, cu versiunea și digest-ul ei.
