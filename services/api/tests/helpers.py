@@ -45,3 +45,21 @@ def find_refresh_token(token_hash: str):
             text("SELECT user_id FROM refresh_tokens WHERE token_hash = :token_hash"),
             {"token_hash": token_hash},
         ).fetchone()
+
+
+def find_members(kb_id: str):
+    """Întoarce rândurile din kb_members ale bazei de cunoștințe date."""
+    with get_engine().begin() as connection:
+        return connection.execute(
+            text("SELECT user_id, role FROM kb_members WHERE kb_id = :kb_id"),
+            {"kb_id": kb_id},
+        ).fetchall()
+
+
+def count_knowledge_bases(name: str) -> int:
+    """Întoarce câte baze de cunoștințe au numele dat."""
+    with get_engine().begin() as connection:
+        return connection.execute(
+            text("SELECT count(*) FROM knowledge_bases WHERE name = :name"),
+            {"name": name},
+        ).scalar()

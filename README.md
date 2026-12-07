@@ -19,7 +19,7 @@ Urcarea documentelor, căutarea, răspunsurile și interfața web nu sunt scrise
 
 | Componentă | Rol | Stadiu |
 | --- | --- | --- |
-| `api` | serviciul HTTP al aplicației | pornește; are rutele de stare și metrici, înregistrarea unui cont, autentificarea (token de acces, plus token de reîmprospătare într-un cookie), reîmprospătarea, ieșirea, ruta protejată `/api/auth/me` și comanda care creează contul de administrator |
+| `api` | serviciul HTTP al aplicației | pornește; are rutele de stare și metrici, înregistrarea unui cont, autentificarea (token de acces, plus token de reîmprospătare într-un cookie), reîmprospătarea, ieșirea, ruta protejată `/api/auth/me`, comanda care creează contul de administrator și crearea unei baze de cunoștințe |
 | `worker` | prelucrarea documentelor în fundal | pornește; nu prelucrează încă nimic |
 | `web` | interfața | nescrisă |
 | PostgreSQL + pgvector | datele, căutarea pe cuvinte și pe vectori | rulează; schema e creată prin migrări |

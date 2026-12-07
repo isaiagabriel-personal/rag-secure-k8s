@@ -2,7 +2,8 @@
 
 Rutele aplicației stau în fișiere separate și sunt adăugate aici:
 
-- app/auth.py  autentificarea
+- app/auth.py             autentificarea
+- app/knowledge_bases.py  bazele de cunoștințe
 
 Rutele de infrastructură, folosite de Kubernetes și de Prometheus:
 
@@ -20,7 +21,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app import auth
+from app import auth, knowledge_bases
 from app.db import get_engine
 
 # Aplicația. uvicorn o găsește după numele „app" (app.main:app).
@@ -32,6 +33,9 @@ Instrumentator().instrument(app).expose(app)
 
 # Rutele de autentificare.
 app.include_router(auth.router)
+
+# Rutele bazelor de cunoștințe.
+app.include_router(knowledge_bases.router)
 
 
 @app.exception_handler(RequestValidationError)
