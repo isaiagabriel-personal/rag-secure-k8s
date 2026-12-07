@@ -1,4 +1,4 @@
-"""Testele pentru ruta de încărcare a documentelor.
+"""Testele pentru rutele documentelor: încărcarea și citirea stării.
 
 Au nevoie de o bază de date PostgreSQL cu migrările aplicate. Se rulează cu:
 scripts/test-api.sh   (din rădăcina repo-ului)
@@ -8,6 +8,7 @@ Stocarea de fișiere și coada de mesaje sunt înlocuite cu variantele lor
 """
 
 import hashlib
+import uuid
 
 from app import documents
 from common.memory_blob_store import MemoryBlobStore
@@ -171,3 +172,44 @@ def test_daca_mesajul_nu_pleaca_nu_ramane_nimic_in_urma(monkeypatch):
     assert count_documents(kb_id) == 0
     assert find_versions(kb_id) == []
     assert store.files == {}
+
+
+def test_un_cititor_vede_documentul_si_starea_lui(monkeypatch):
+    use_memory_services(monkeypatch)
+    owner = new_account("citeste-1@test.invalid")
+    reader = new_account("citeste-2@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente 10")
+    add_member(client, owner, kb_id, reader, "reader")
+    content = b"%PDF-1.7 documentul zece"
+    uploaded = upload(owner, kb_id, content).json()
+    response = client.get(
+        f"/api/documents/{uploaded['document_id']}", headers=reader["headers"]
+    )
+    assert response.status_code == 200
+    document = response.json()
+    assert document["kb_id"] == kb_id
+    assert document["title"] == "ghid.pdf"
+    version = document["versions"][0]
+    assert version["id"] == uploaded["version_id"]
+    assert version["status"] == "uploaded"
+    assert version["size_bytes"] == len(content)
+    # Calea din stocare și amprenta nu ies din baza de date.
+    stored = find_versions(kb_id)[0]
+    assert stored.blob_path not in response.text
+    assert stored.sha256 not in response.text
+
+
+def test_un_strain_primeste_acelasi_raspuns_ca_la_un_document_inexistent(monkeypatch):
+    use_memory_services(monkeypatch)
+    owner = new_account("citeste-3@test.invalid")
+    stranger = new_account("citeste-4@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente 11")
+    uploaded = upload(owner, kb_id, b"%PDF-1.7 documentul unsprezece").json()
+    refused = client.get(
+        f"/api/documents/{uploaded['document_id']}", headers=stranger["headers"]
+    )
+    missing = client.get(f"/api/documents/{uuid.uuid4()}", headers=stranger["headers"])
+    assert refused.status_code == 404
+    assert missing.status_code == 404
+    # Din răspuns nu se poate afla care dintre cele două documente există.
+    assert refused.json() == missing.json()

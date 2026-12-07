@@ -28,6 +28,9 @@ MAX_TITLE_LENGTH = 200
 # aceeași bază de cunoștințe (migrarea 0007).
 DUPLICATE_RULE = "document_versions_kb_sha256_key"
 DUPLICATE_REFUSAL = "Fișierul există deja în această bază de cunoștințe."
+# Același răspuns pentru un document care nu există și pentru unul la care
+# contul nu are acces, ca un străin să nu poată afla ce identificatori există.
+DOCUMENT_NOT_FOUND = "Documentul nu există."
 
 
 # UploadFile: fișierul trimis în câmpul „file" al formularului. FastAPI l-a
@@ -182,4 +185,57 @@ def upload_document(
         "document_id": str(document_id),
         "version_id": str(version_id),
         "status": "uploaded",
+    }
+
+
+@router.get("/api/documents/{document_id}")
+def read_document(document_id: uuid.UUID, user: Row = Depends(current_user)):
+    """Întoarce un document și starea prelucrării fiecărei versiuni a lui.
+
+    Au voie toți membrii bazei de cunoștințe din care face parte documentul,
+    oricare le-ar fi rolul, și administratorii.
+    """
+    with get_engine().begin() as connection:
+        document = connection.execute(
+            text("SELECT id, kb_id, title, created_at FROM documents WHERE id = :id"),
+            {"id": document_id},
+        ).fetchone()
+        if document is None:
+            raise HTTPException(404, DOCUMENT_NOT_FOUND)
+        try:
+            # Toate rolurile sunt admise, deci check_role refuză doar un cont
+            # care nu e membru. Mesajul de refuz pentru un rol neadmis nu
+            # ajunge să fie folosit.
+            check_role(
+                connection, document.kb_id, user, {"owner", "editor", "reader"}, ""
+            )
+        except HTTPException as error:
+            raise HTTPException(404, DOCUMENT_NOT_FOUND) from error
+        versions = connection.execute(
+            text(
+                "SELECT id, status, size_bytes, pages_count, suspicious_pages, "
+                "created_at FROM document_versions "
+                "WHERE document_id = :document_id ORDER BY created_at"
+            ),
+            {"document_id": document_id},
+        ).fetchall()
+    # Calea din stocare, amprenta și mesajul de eroare al prelucrării rămân
+    # în baza de date; răspunsul nu le conține. FastAPI scrie datele
+    # calendaristice ca text, în forma 2026-12-07T13:05:47.440367+00:00.
+    return {
+        "id": str(document.id),
+        "kb_id": str(document.kb_id),
+        "title": document.title,
+        "created_at": document.created_at,
+        "versions": [
+            {
+                "id": str(version.id),
+                "status": version.status,
+                "size_bytes": version.size_bytes,
+                "pages_count": version.pages_count,
+                "suspicious_pages": version.suspicious_pages,
+                "created_at": version.created_at,
+            }
+            for version in versions
+        ],
     }
