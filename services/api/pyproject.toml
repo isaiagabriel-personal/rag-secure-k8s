@@ -29,6 +29,9 @@ dependencies = [
     # Tokenul de acces: semnează și verifică JWT-ul primit de utilizator la
     # autentificare.
     "pyjwt>=2.15.1",
+    # Desface corpul cererilor multipart/form-data, forma în care sosește un
+    # fișier încărcat. FastAPI o cheamă singur și nu primește fișiere fără ea.
+    "python-multipart>=0.0.34",
     # Stratul de lucru cu baza de date: ține conexiunile și tranzacțiile.
     # Alembic e construit peste el.
     "sqlalchemy>=2.1.9",

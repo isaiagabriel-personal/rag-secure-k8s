@@ -37,6 +37,35 @@ app.include_router(auth.router)
 # Rutele bazelor de cunoștințe.
 app.include_router(knowledge_bases.router)
 
+# Mărimea maximă a corpului unei cereri, în octeți.
+MAX_BODY_BYTES = 256 * 1024
+# Mărimea maximă a unui document încărcat.
+MAX_UPLOAD_BYTES = 300 * 1024 * 1024
+
+
+# Middleware: funcție prin care trece fiecare cerere înainte să ajungă la
+# ruta ei. Aici au sosit doar antetele; corpul nu a fost citit.
+@app.middleware("http")
+async def limit_body_size(request: Request, call_next):
+    # Refuză cererile prea mari după mărimea anunțată în antetul
+    # Content-Length, înainte ca serverul să le citească în memorie sau pe disc.
+    # O cerere trimisă pe bucăți (Transfer-Encoding) nu își anunță mărimea.
+    if "transfer-encoding" in request.headers:
+        return JSONResponse(
+            status_code=411,
+            content={"detail": "Cererea trebuie să își anunțe mărimea."},
+        )
+    # Doar încărcarea unui document are limita mare.
+    is_upload = request.method == "POST" and request.url.path.endswith("/documents")
+    limit = MAX_UPLOAD_BYTES if is_upload else MAX_BODY_BYTES
+    # Fără Content-Length, cererea nu are corp.
+    if int(request.headers.get("content-length", "0")) > limit:
+        return JSONResponse(
+            status_code=413, content={"detail": "Cererea este prea mare."}
+        )
+    # call_next trimite cererea mai departe, la rută, și întoarce răspunsul ei.
+    return await call_next(request)
+
 
 @app.exception_handler(RequestValidationError)
 def validation_error(request: Request, error: RequestValidationError):
