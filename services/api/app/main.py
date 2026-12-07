@@ -23,6 +23,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app import auth, knowledge_bases
 from app.db import get_engine
+from app.tokens import read_access_token
 
 # Aplicația. uvicorn o găsește după numele „app" (app.main:app).
 app = FastAPI()
@@ -46,9 +47,9 @@ MAX_UPLOAD_BYTES = 300 * 1024 * 1024
 # Middleware: funcție prin care trece fiecare cerere înainte să ajungă la
 # ruta ei. Aici au sosit doar antetele; corpul nu a fost citit.
 @app.middleware("http")
-async def limit_body_size(request: Request, call_next):
-    # Refuză cererile prea mari după mărimea anunțată în antetul
-    # Content-Length, înainte ca serverul să le citească în memorie sau pe disc.
+async def check_before_body(request: Request, call_next):
+    # Refuză, doar după antete, cererile al căror corp nu trebuie primit:
+    # serverul nu apucă să îl citească în memorie sau pe disc.
     # O cerere trimisă pe bucăți (Transfer-Encoding) nu își anunță mărimea.
     if "transfer-encoding" in request.headers:
         return JSONResponse(
@@ -57,6 +58,17 @@ async def limit_body_size(request: Request, call_next):
         )
     # Doar încărcarea unui document are limita mare.
     is_upload = request.method == "POST" and request.url.path.endswith("/documents")
+    if is_upload:
+        # FastAPI scrie fișierul încărcat pe disc înainte să ruleze
+        # current_user. Tokenul e verificat și aici, ca o cerere fără token
+        # valid să nu ajungă să scrie nimic. Contul și rolul lui sunt
+        # verificate în rută.
+        authorization = request.headers.get("authorization", "")
+        if read_access_token(authorization.removeprefix("Bearer ")) is None:
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Token de acces invalid sau expirat."},
+            )
     limit = MAX_UPLOAD_BYTES if is_upload else MAX_BODY_BYTES
     # Fără Content-Length, cererea nu are corp.
     if int(request.headers.get("content-length", "0")) > limit:
