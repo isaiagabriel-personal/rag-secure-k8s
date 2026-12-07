@@ -173,8 +173,9 @@ spec:
               # 50 de miimi de nucleu. Serviciul mai mult așteaptă răspunsuri
               # decât calculează, deci în repaus consumă mult sub această valoare.
               cpu: 50m
-              # Peste consumul din repaus, cu loc pentru cereri simultane.
-              memory: 64Mi
+              # Cât ocupă procesul în repaus (măsurat: 92–104 MiB), cu puțină
+              # rezervă.
+              memory: 128Mi
             # Plafon: cât are voie cel mult.
             limits:
               # La depășire, containerul e încetinit, nu oprit.
@@ -182,9 +183,12 @@ spec:
               # La depășire, containerul e oprit de nucleu (OOMKilled) și repornit.
               # Limitează efectul unei scurgeri de memorie sau al unui atac
               # care urmărește consumul resurselor nodului.
-              # Numărul de calcule Argon2 simultane din app/passwords.py
-              # (MAX_PARALLEL_HASHES) e socotit după această valoare.
-              memory: 256Mi
+              # Valoarea acoperă cazul cel mai încărcat: procesul în repaus
+              # (104 MiB), calculele Argon2 simultane (MAX_PARALLEL_HASHES din
+              # app/passwords.py, câte 64 MiB) și încărcările simultane
+              # (MAX_PARALLEL_UPLOADS din app/main.py, câte 12 MiB măsurați),
+              # adică 268 MiB, plus rezervă.
+              memory: 384Mi
           # Unde apar în container volumele podului, definite mai jos.
           volumeMounts:
             # Singurul dosar în care procesul poate scrie. Python își pune

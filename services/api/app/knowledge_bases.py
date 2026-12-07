@@ -11,7 +11,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import Row, text
+from sqlalchemy import Connection, Row, text
 
 from app.auth import current_user
 from app.db import get_engine
@@ -58,6 +58,45 @@ def create_knowledge_base(
     return {"id": str(knowledge_base.id), "name": body.name}
 
 
+def check_role(
+    connection: Connection,
+    kb_id: uuid.UUID,
+    user: Row,
+    allowed_roles: set[str],
+    refusal: str,
+) -> Row:
+    """Verifică dacă contul are, în baza de cunoștințe, unul dintre rolurile admise.
+
+    Administratorii trec fără să fie membri. Refuză cu 404 dacă baza nu
+    există sau contul nu e membru și cu 403, cu mesajul din refusal, dacă
+    rolul lui nu e printre cele admise. Întoarce rândul bazei de cunoștințe.
+
+    Lucrează pe conexiunea primită, ca verificarea să facă parte din aceeași
+    tranzacție cu ce urmează în rută.
+    """
+    knowledge_base = connection.execute(
+        text("SELECT id, owner_id FROM knowledge_bases WHERE id = :id"),
+        {"id": kb_id},
+    ).fetchone()
+    if knowledge_base is None:
+        raise HTTPException(404, "Baza de cunoștințe nu există.")
+    if not user.is_admin:
+        membership = connection.execute(
+            text(
+                "SELECT role FROM kb_members "
+                "WHERE kb_id = :kb_id AND user_id = :user_id"
+            ),
+            {"kb_id": kb_id, "user_id": user.id},
+        ).fetchone()
+        # Cine nu e membru primește același răspuns ca pentru o bază
+        # inexistentă, ca să nu poată afla că baza există.
+        if membership is None:
+            raise HTTPException(404, "Baza de cunoștințe nu există.")
+        if membership.role not in allowed_roles:
+            raise HTTPException(403, refusal)
+    return knowledge_base
+
+
 class AddMemberRequest(BaseModel):
     """Datele trimise la adăugarea unui membru."""
 
@@ -77,26 +116,13 @@ def add_member(
     Au voie proprietarul bazei și administratorii.
     """
     with get_engine().begin() as connection:
-        knowledge_base = connection.execute(
-            text("SELECT owner_id FROM knowledge_bases WHERE id = :id"),
-            {"id": kb_id},
-        ).fetchone()
-        if knowledge_base is None:
-            raise HTTPException(404, "Baza de cunoștințe nu există.")
-        if not user.is_admin:
-            membership = connection.execute(
-                text(
-                    "SELECT role FROM kb_members "
-                    "WHERE kb_id = :kb_id AND user_id = :user_id"
-                ),
-                {"kb_id": kb_id, "user_id": user.id},
-            ).fetchone()
-            # Cine nu e membru primește același răspuns ca pentru o bază
-            # inexistentă, ca să nu poată afla că baza există.
-            if membership is None:
-                raise HTTPException(404, "Baza de cunoștințe nu există.")
-            if membership.role != "owner":
-                raise HTTPException(403, "Doar proprietarul poate adăuga membri.")
+        knowledge_base = check_role(
+            connection,
+            kb_id,
+            user,
+            {"owner"},
+            "Doar proprietarul poate adăuga membri.",
+        )
         # Fără această regulă, baza ar putea rămâne fără proprietar.
         if body.user_id == knowledge_base.owner_id:
             raise HTTPException(400, "Rolul proprietarului nu se poate schimba.")

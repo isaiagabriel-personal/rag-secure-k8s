@@ -122,3 +122,51 @@ def find_role(kb_id: str, user_id: str):
             ),
             {"kb_id": kb_id, "user_id": user_id},
         ).scalar()
+
+
+def add_member(client: TestClient, owner: dict, kb_id: str, account: dict, role: str):
+    """Adaugă contul dat în baza de cunoștințe, cu rolul dat, în numele proprietarului."""
+    client.post(
+        f"/api/knowledge-bases/{kb_id}/members",
+        json={"user_id": account["id"], "role": role},
+        headers=owner["headers"],
+    )
+
+
+def find_versions(kb_id: str):
+    """Întoarce rândurile din document_versions ale bazei de cunoștințe date."""
+    with get_engine().begin() as connection:
+        return connection.execute(
+            text(
+                "SELECT id, document_id, blob_path, sha256, size_bytes, status, "
+                "uploaded_by FROM document_versions WHERE kb_id = :kb_id"
+            ),
+            {"kb_id": kb_id},
+        ).fetchall()
+
+
+def count_documents(kb_id: str) -> int:
+    """Întoarce câte documente are baza de cunoștințe dată."""
+    with get_engine().begin() as connection:
+        return connection.execute(
+            text("SELECT count(*) FROM documents WHERE kb_id = :kb_id"),
+            {"kb_id": kb_id},
+        ).scalar()
+
+
+def find_job(version_id: str):
+    """Întoarce jobul versiunii date, sau None dacă nu există."""
+    with get_engine().begin() as connection:
+        return connection.execute(
+            text("SELECT type, status FROM jobs WHERE version_id = :version_id"),
+            {"version_id": version_id},
+        ).fetchone()
+
+
+def set_storage_limit(user_id: str, limit_bytes: int) -> None:
+    """Schimbă limita de spațiu a contului dat."""
+    with get_engine().begin() as connection:
+        connection.execute(
+            text("UPDATE users SET storage_limit_bytes = :limit WHERE id = :id"),
+            {"limit": limit_bytes, "id": user_id},
+        )

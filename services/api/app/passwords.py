@@ -10,8 +10,8 @@ from argon2.exceptions import VerifyMismatchError
 hasher = PasswordHasher()
 
 # Câte calcule Argon2 pot rula în același timp în acest proces. Fiecare
-# ocupă 64 MiB de memorie cât durează. Cu două, podul rămâne sub plafonul
-# lui de memorie din chart (256 Mi): 79 MiB în repaus + 2 × 64 MiB.
+# ocupă 64 MiB de memorie cât durează. Plafonul de memorie al podului, din
+# chart (api-deployment.yaml), e socotit cu această valoare.
 MAX_PARALLEL_HASHES = 2
 
 # Semaforul: numărătorul locurilor libere pentru calcul. Cine nu găsește

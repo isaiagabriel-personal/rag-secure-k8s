@@ -1,0 +1,173 @@
+"""Testele pentru ruta de încărcare a documentelor.
+
+Au nevoie de o bază de date PostgreSQL cu migrările aplicate. Se rulează cu:
+scripts/test-api.sh   (din rădăcina repo-ului)
+
+Stocarea de fișiere și coada de mesaje sunt înlocuite cu variantele lor
+ținute în memorie, deci testele nu au nevoie de Azurite și de RabbitMQ.
+"""
+
+import hashlib
+
+from app import documents
+from common.memory_blob_store import MemoryBlobStore
+from common.memory_queue import MemoryQueue
+from tests.helpers import (
+    add_member,
+    count_documents,
+    find_job,
+    find_versions,
+    new_account,
+    new_client,
+    new_knowledge_base,
+    set_storage_limit,
+)
+
+client = new_client()
+
+
+def use_memory_services(monkeypatch):
+    """Face ruta să folosească o stocare și o coadă ținute în memorie; le întoarce.
+
+    monkeypatch, primit de test de la pytest, înlocuiește o funcție pe durata
+    unui test și o pune la loc la sfârșitul lui. lambda: store e o funcție
+    fără nume care întoarce store.
+    """
+    store = MemoryBlobStore()
+    queue = MemoryQueue()
+    monkeypatch.setattr(documents, "get_blob_store", lambda: store)
+    monkeypatch.setattr(documents, "open_queue", lambda: queue)
+    return store, queue
+
+
+def upload(account: dict, kb_id: str, content: bytes):
+    """Încarcă un fișier cu conținutul dat, în numele contului dat."""
+    return client.post(
+        f"/api/knowledge-bases/{kb_id}/documents",
+        files={"file": ("ghid.pdf", content)},
+        headers=account["headers"],
+    )
+
+
+def test_proprietarul_incarca_un_document(monkeypatch):
+    store, queue = use_memory_services(monkeypatch)
+    owner = new_account("incarca-1@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente 1")
+    content = b"%PDF-1.7 documentul unu"
+    response = upload(owner, kb_id, content)
+    assert response.status_code == 201
+    # Rândul versiunii descrie fișierul primit și pe cel care l-a încărcat.
+    version = find_versions(kb_id)[0]
+    assert str(version.id) == response.json()["version_id"]
+    assert version.sha256 == hashlib.sha256(content).hexdigest()
+    assert version.size_bytes == len(content)
+    assert version.status == "uploaded"
+    assert str(version.uploaded_by) == owner["id"]
+    # Fișierul e în stocare, la calea scrisă în rând.
+    assert store.load(version.blob_path) == content
+    # Etapa de scoatere a textului e în evidență, iar workerul e anunțat.
+    job = find_job(version.id)
+    assert (job.type, job.status) == ("ocr", "queued")
+    assert queue.receive("ingest").content == {"version_id": str(version.id)}
+
+
+def test_numele_fisierului_nu_ajunge_in_calea_din_stocare(monkeypatch):
+    store, _queue = use_memory_services(monkeypatch)
+    owner = new_account("incarca-2@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente 2")
+    client.post(
+        f"/api/knowledge-bases/{kb_id}/documents",
+        files={"file": ("../../etc/passwd", b"%PDF-1.7 documentul doi")},
+        headers=owner["headers"],
+    )
+    version = find_versions(kb_id)[0]
+    assert version.blob_path == f"{kb_id}/{version.document_id}/{version.id}.pdf"
+    assert list(store.files) == [version.blob_path]
+
+
+def test_un_editor_poate_incarca(monkeypatch):
+    use_memory_services(monkeypatch)
+    owner = new_account("incarca-3@test.invalid")
+    editor = new_account("editor-incarca-3@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente 3")
+    add_member(client, owner, kb_id, editor, "editor")
+    response = upload(editor, kb_id, b"%PDF-1.7 documentul trei")
+    assert response.status_code == 201
+
+
+def test_un_cititor_nu_poate_incarca(monkeypatch):
+    store, _queue = use_memory_services(monkeypatch)
+    owner = new_account("incarca-4@test.invalid")
+    reader = new_account("cititor-incarca-4@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente 4")
+    add_member(client, owner, kb_id, reader, "reader")
+    response = upload(reader, kb_id, b"%PDF-1.7 documentul patru")
+    assert response.status_code == 403
+    assert count_documents(kb_id) == 0
+    assert store.files == {}
+
+
+def test_cine_nu_e_membru_nu_poate_incarca(monkeypatch):
+    store, _queue = use_memory_services(monkeypatch)
+    owner = new_account("incarca-5@test.invalid")
+    stranger = new_account("strain-incarca-5@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente 5")
+    response = upload(stranger, kb_id, b"%PDF-1.7 documentul cinci")
+    assert response.status_code == 404
+    assert count_documents(kb_id) == 0
+    assert store.files == {}
+
+
+def test_un_fisier_care_nu_e_pdf_este_refuzat(monkeypatch):
+    store, _queue = use_memory_services(monkeypatch)
+    owner = new_account("incarca-6@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente 6")
+    response = upload(owner, kb_id, b"MZ un program, nu un document")
+    assert response.status_code == 415
+    assert count_documents(kb_id) == 0
+    assert store.files == {}
+
+
+def test_acelasi_fisier_este_refuzat_a_doua_oara_doar_in_aceeasi_baza(monkeypatch):
+    store, _queue = use_memory_services(monkeypatch)
+    owner = new_account("incarca-7@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente 7")
+    other_kb_id = new_knowledge_base(client, owner, "Documente 7 bis")
+    content = b"%PDF-1.7 documentul sapte"
+    upload(owner, kb_id, content)
+    assert upload(owner, kb_id, content).status_code == 409
+    assert count_documents(kb_id) == 1
+    # În altă bază de cunoștințe, același fișier e primit.
+    assert upload(owner, other_kb_id, content).status_code == 201
+    assert len(store.files) == 2
+
+
+def test_peste_limita_de_spatiu_fisierul_este_refuzat(monkeypatch):
+    store, _queue = use_memory_services(monkeypatch)
+    owner = new_account("incarca-8@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente 8")
+    first = b"%PDF-1.7 primul document"
+    second = b"%PDF-1.7 al doilea document"
+    # Limita lasă loc primului fișier, dar nu și celui de-al doilea.
+    set_storage_limit(owner["id"], len(first) + len(second) - 1)
+    assert upload(owner, kb_id, first).status_code == 201
+    assert upload(owner, kb_id, second).status_code == 413
+    assert count_documents(kb_id) == 1
+    assert len(store.files) == 1
+
+
+def test_daca_mesajul_nu_pleaca_nu_ramane_nimic_in_urma(monkeypatch):
+    store, _queue = use_memory_services(monkeypatch)
+
+    # În locul cozii: o funcție care dă eroare, ca atunci când RabbitMQ e oprit.
+    def no_queue():
+        raise ConnectionError("RabbitMQ nu răspunde.")
+
+    monkeypatch.setattr(documents, "open_queue", no_queue)
+    owner = new_account("incarca-9@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente 9")
+    response = upload(owner, kb_id, b"%PDF-1.7 documentul noua")
+    assert response.status_code == 503
+    assert count_documents(kb_id) == 0
+    assert find_versions(kb_id) == []
+    assert store.files == {}

@@ -4,6 +4,7 @@ Rutele aplicației stau în fișiere separate și sunt adăugate aici:
 
 - app/auth.py             autentificarea
 - app/knowledge_bases.py  bazele de cunoștințe
+- app/documents.py        documentele
 
 Rutele de infrastructură, folosite de Kubernetes și de Prometheus:
 
@@ -23,7 +24,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app import auth, knowledge_bases
+from app import auth, documents, knowledge_bases
 from app.db import get_engine
 from app.tokens import read_access_token
 
@@ -39,6 +40,8 @@ app.include_router(auth.router)
 
 # Rutele bazelor de cunoștințe.
 app.include_router(knowledge_bases.router)
+# Rutele documentelor.
+app.include_router(documents.router)
 
 # Mărimea maximă a corpului unei cereri, în octeți.
 MAX_BODY_BYTES = 256 * 1024
@@ -47,6 +50,8 @@ MAX_UPLOAD_BYTES = 300 * 1024 * 1024
 # Câte încărcări primește un pod în același timp. Fiecare ține un fișier în
 # dosarul temporar /tmp, deci MAX_PARALLEL_UPLOADS × MAX_UPLOAD_BYTES trebuie
 # să rămână sub mărimea dosarului (api.tmpSizeLimit din valorile chart-ului).
+# Plafonul de memorie al podului (api-deployment.yaml) e socotit și el cu
+# această valoare.
 MAX_PARALLEL_UPLOADS = 3
 # Semafor: un numărător de locuri libere. O încărcare ia un loc la sosire și
 # îl dă înapoi când ruta ei a terminat.

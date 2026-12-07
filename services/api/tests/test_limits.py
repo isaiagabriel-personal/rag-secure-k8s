@@ -1,6 +1,8 @@
 """Testele pentru verificările făcute înainte de primirea corpului cererii.
 
-Cererile sunt refuzate înaintea rutei, deci testele nu ating baza de date.
+Au nevoie de o bază de date PostgreSQL cu migrările aplicate: ultimul test
+lasă o cerere să treacă de aceste verificări și să ajungă la rută. Se rulează
+cu: scripts/test-api.sh   (din rădăcina repo-ului)
 """
 
 import uuid
