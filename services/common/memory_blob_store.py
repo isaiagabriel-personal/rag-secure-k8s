@@ -5,6 +5,8 @@ niciun server: fișierele stau într-un dicționar și dispar la oprirea
 programului.
 """
 
+from typing import BinaryIO
+
 
 class MemoryBlobStore:
     """Stocarea falsă: ține fișierele în memorie."""
@@ -13,11 +15,14 @@ class MemoryBlobStore:
         # Fișierele scrise: calea -> conținutul.
         self.files = {}
 
-    def save(self, path: str, data: bytes) -> None:
-        """Scrie un fișier la calea dată. Dă eroare dacă există deja unul acolo."""
+    def save(self, path: str, file: BinaryIO) -> None:
+        """Scrie la calea dată conținutul unui fișier deschis.
+
+        Dă eroare dacă la cale există deja un fișier.
+        """
         if path in self.files:
             raise FileExistsError(path)
-        self.files[path] = data
+        self.files[path] = file.read()
 
     def load(self, path: str) -> bytes:
         """Întoarce conținutul fișierului de la calea dată."""
