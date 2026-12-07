@@ -63,3 +63,35 @@ def count_knowledge_bases(name: str) -> int:
             text("SELECT count(*) FROM knowledge_bases WHERE name = :name"),
             {"name": name},
         ).scalar()
+
+
+def new_account(email: str) -> dict:
+    """Creează un cont și îl autentifică.
+
+    Întoarce id-ul contului și antetul Authorization cu tokenul lui de acces.
+    """
+    login = register_and_login(new_client(), email)
+    return {
+        "id": str(find_user(email).id),
+        "headers": {"Authorization": f"Bearer {login.json()['access_token']}"},
+    }
+
+
+def new_knowledge_base(client: TestClient, owner: dict, name: str) -> str:
+    """Creează o bază de cunoștințe în numele contului dat; întoarce id-ul ei."""
+    response = client.post(
+        "/api/knowledge-bases", json={"name": name}, headers=owner["headers"]
+    )
+    return response.json()["id"]
+
+
+def find_role(kb_id: str, user_id: str):
+    """Întoarce rolul contului în baza de cunoștințe, sau None dacă nu e membru."""
+    with get_engine().begin() as connection:
+        return connection.execute(
+            text(
+                "SELECT role FROM kb_members "
+                "WHERE kb_id = :kb_id AND user_id = :user_id"
+            ),
+            {"kb_id": kb_id, "user_id": user_id},
+        ).scalar()
