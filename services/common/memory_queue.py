@@ -43,3 +43,6 @@ class MemoryQueue:
     def ack(self, message: Message) -> None:
         """Confirmă că mesajul a fost prelucrat."""
         del self.unconfirmed[message.delivery_tag]
+
+    def close(self) -> None:
+        """Nu are ce închide; există ca să aibă aceleași metode ca RabbitQueue."""

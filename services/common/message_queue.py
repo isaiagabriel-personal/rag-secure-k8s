@@ -25,8 +25,8 @@ class RabbitQueue:
     """Coada reală: trimite și primește mesaje prin RabbitMQ."""
 
     def __init__(self, host: str, port: int, user: str, password: str):
-        # Conexiunea: legătura de rețea cu RabbitMQ. Rămâne deschisă cât
-        # trăiește programul.
+        # Conexiunea: legătura de rețea cu RabbitMQ. Rămâne deschisă până la
+        # close. Nu poate fi folosită din două fire de execuție deodată.
         self.connection = pika.BlockingConnection(
             pika.ConnectionParameters(
                 host=host,
@@ -79,3 +79,7 @@ class RabbitQueue:
     def ack(self, message: Message) -> None:
         """Confirmă că mesajul a fost prelucrat; RabbitMQ îl șterge din coadă."""
         self.channel.basic_ack(delivery_tag=message.delivery_tag)
+
+    def close(self) -> None:
+        """Închide conexiunea cu RabbitMQ."""
+        self.connection.close()
