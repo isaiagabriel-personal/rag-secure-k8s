@@ -3,6 +3,7 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from app.create_admin import create_admin
 from app.db import get_engine
 from app.main import app
 
@@ -16,12 +17,38 @@ def new_client() -> TestClient:
     return TestClient(app, base_url="https://testserver")
 
 
+# Antetul administratorului de test. E gol până la prima cerere, apoi e
+# refolosit de toate testele din aceeași rulare.
+saved_admin_headers: dict = {}
+
+
+def admin_headers() -> dict:
+    """Întoarce antetul Authorization al unui cont de administrator.
+
+    Contul e creat și autentificat o singură dată pe rulare.
+    """
+    if not saved_admin_headers:
+        password = "parola-de-admin-1"
+        create_admin("admin@test.invalid", "Administrator", password)
+        login = new_client().post(
+            "/api/auth/login",
+            json={"email": "admin@test.invalid", "password": password},
+        )
+        token = login.json()["access_token"]
+        saved_admin_headers["Authorization"] = f"Bearer {token}"
+    return saved_admin_headers
+
+
 def register_and_login(client: TestClient, email: str):
-    """Creează un cont cu adresa dată și îl autentifică; întoarce răspunsul de la login."""
+    """Creează un cont cu adresa dată și îl autentifică; întoarce răspunsul de la login.
+
+    Contul e creat în numele administratorului de test.
+    """
     password = "parola-de-proba-1"
     client.post(
         "/api/auth/register",
         json={"email": email, "display_name": "Cont de test", "password": password},
+        headers=admin_headers(),
     )
     return client.post("/api/auth/login", json={"email": email, "password": password})
 

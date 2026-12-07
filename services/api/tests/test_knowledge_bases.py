@@ -4,8 +4,8 @@ Au nevoie de o bază de date PostgreSQL cu migrările aplicate. Se rulează cu:
 scripts/test-api.sh   (din rădăcina repo-ului)
 """
 
-from app.create_admin import create_admin
 from tests.helpers import (
+    admin_headers,
     count_knowledge_bases,
     find_members,
     find_role,
@@ -103,15 +103,10 @@ def test_administratorul_adauga_membri_fara_sa_fie_membru():
     owner = new_account("proprietar-5@test.invalid")
     guest = new_account("invitat-5@test.invalid")
     kb_id = new_knowledge_base(client, owner, "Baza 5")
-    create_admin("admin-5@test.invalid", "Administrator", "parola-de-admin-1")
-    login = client.post(
-        "/api/auth/login",
-        json={"email": "admin-5@test.invalid", "password": "parola-de-admin-1"},
-    )
     response = client.post(
         f"/api/knowledge-bases/{kb_id}/members",
         json={"user_id": guest["id"], "role": "reader"},
-        headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+        headers=admin_headers(),
     )
     assert response.status_code == 200
     assert find_role(kb_id, guest["id"]) == "reader"

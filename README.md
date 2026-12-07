@@ -19,7 +19,7 @@ Urcarea documentelor, căutarea, răspunsurile și interfața web nu sunt scrise
 
 | Componentă | Rol | Stadiu |
 | --- | --- | --- |
-| `api` | serviciul HTTP al aplicației | pornește; are rutele de stare și metrici, înregistrarea unui cont, autentificarea (token de acces, plus token de reîmprospătare într-un cookie), reîmprospătarea, ieșirea, ruta protejată `/api/auth/me`, comanda care creează contul de administrator crearea unei baze de cunoștințe și adăugarea de membri în ea |
+| `api` | serviciul HTTP al aplicației | pornește; are rutele de stare și metrici, crearea de conturi de către administrator, autentificarea (token de acces, plus token de reîmprospătare într-un cookie), reîmprospătarea, ieșirea, ruta protejată `/api/auth/me`, comanda care creează contul de administrator, crearea unei baze de cunoștințe și adăugarea de membri în ea |
 | `worker` | prelucrarea documentelor în fundal | pornește; nu prelucrează încă nimic |
 | `web` | interfața | nescrisă |
 | PostgreSQL + pgvector | datele, căutarea pe cuvinte și pe vectori | rulează; schema e creată prin migrări |
@@ -166,6 +166,9 @@ kubectl -n rag exec -it deploy/api -- \
 ```
 
 Dacă adresa are deja cont, comanda nu schimbă nimic și spune asta.
+
+Celelalte conturi le creează administratorul, cu tokenul lui de acces, prin
+`POST /api/auth/register`. Fără acest token nu se poate crea niciun cont.
 
 ### Schema bazei de date
 

@@ -8,7 +8,7 @@ import uuid
 
 from app.passwords import password_matches
 from app.tokens import create_access_token, read_access_token
-from tests.helpers import find_user, new_client
+from tests.helpers import admin_headers, find_user, new_client, register_and_login
 
 client = new_client()
 
@@ -21,9 +21,12 @@ def test_inregistrarea_creeaza_contul():
             "display_name": "Cont Nou",
             "password": "parola-de-proba-1",
         },
+        headers=admin_headers(),
     )
-    assert response.status_code == 200
+    assert response.status_code == 201
     user = find_user("nou@test.invalid")
+    # Răspunsul poartă id-ul contului creat.
+    assert response.json()["id"] == str(user.id)
     assert user.display_name == "Cont Nou"
     # În bază ajunge amprenta parolei, nu parola.
     assert user.password_hash != "parola-de-proba-1"
@@ -38,13 +41,40 @@ def test_adresa_este_pastrata_cu_litere_mici():
             "display_name": "Ana Pop",
             "password": "parola-de-proba-1",
         },
+        headers=admin_headers(),
     )
     assert find_user("ana.pop@test.invalid") is not None
 
 
-def test_a_doua_inregistrare_nu_schimba_contul():
-    # O a doua înregistrare pe aceeași adresă nu poate prelua contul: numele
-    # și parola rămân cele de la prima.
+def test_fara_token_nu_se_creeaza_niciun_cont():
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "strain@test.invalid",
+            "display_name": "Strain",
+            "password": "parola-de-proba-1",
+        },
+    )
+    assert response.status_code == 401
+    assert find_user("strain@test.invalid") is None
+
+
+def test_un_cont_obisnuit_nu_poate_crea_conturi():
+    login = register_and_login(new_client(), "obisnuit@test.invalid")
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "al-doilea@test.invalid",
+            "display_name": "Al Doilea",
+            "password": "parola-de-proba-1",
+        },
+        headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+    )
+    assert response.status_code == 403
+    assert find_user("al-doilea@test.invalid") is None
+
+
+def test_o_adresa_cu_cont_este_refuzata_si_contul_ramane_neschimbat():
     client.post(
         "/api/auth/register",
         json={
@@ -52,15 +82,19 @@ def test_a_doua_inregistrare_nu_schimba_contul():
             "display_name": "Primul",
             "password": "parola-initiala-1",
         },
+        headers=admin_headers(),
     )
-    client.post(
+    response = client.post(
         "/api/auth/register",
         json={
             "email": "dublat@test.invalid",
             "display_name": "Al doilea",
             "password": "alta-parola-22",
         },
+        headers=admin_headers(),
     )
+    assert response.status_code == 409
+    # Numele și parola rămân cele de la prima creare.
     user = find_user("dublat@test.invalid")
     assert user.display_name == "Primul"
     assert password_matches("parola-initiala-1", user.password_hash) is True
@@ -68,7 +102,7 @@ def test_a_doua_inregistrare_nu_schimba_contul():
 
 
 def test_raspunsul_de_refuz_nu_contine_parola_trimisa():
-    # Parola e prea scurtă, deci cererea e respinsă înainte de rută.
+    # Parola e prea scurtă, deci cererea e respinsă la validare.
     response = client.post(
         "/api/auth/register",
         json={
@@ -76,6 +110,7 @@ def test_raspunsul_de_refuz_nu_contine_parola_trimisa():
             "display_name": "Parola Scurta",
             "password": "pisica7",
         },
+        headers=admin_headers(),
     )
     assert response.status_code == 422
     # Răspunsul spune la ce câmp e greșeala, fără valoarea respinsă.
@@ -91,6 +126,7 @@ def test_login_cu_parola_buna_intoarce_token():
             "display_name": "Login",
             "password": "parola-de-proba-1",
         },
+        headers=admin_headers(),
     )
     response = client.post(
         "/api/auth/login",
@@ -110,6 +146,7 @@ def test_login_cu_parola_gresita_este_refuzat():
             "display_name": "Gresit",
             "password": "parola-de-proba-1",
         },
+        headers=admin_headers(),
     )
     response = client.post(
         "/api/auth/login",
@@ -135,6 +172,7 @@ def test_me_intoarce_contul_din_token():
             "display_name": "Eu",
             "password": "parola-de-proba-1",
         },
+        headers=admin_headers(),
     )
     login = client.post(
         "/api/auth/login",
