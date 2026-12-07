@@ -31,6 +31,11 @@ api:
     period: 1m
     # Câte jetoane încap în găleată: atâtea cereri pot trece una după alta.
     burst: 10
+  # Cât încape în dosarul temporar /tmp al fiecărui pod. Acolo stă un fișier
+  # încărcat din clipa în care sosește până e scris în stocare. Valoarea
+  # acoperă trei fișiere de mărimea maximă admisă (MAX_UPLOAD_BYTES din
+  # app/main.py) primite în același timp de un pod.
+  tmpSizeLimit: 1Gi
 
 # Setările serviciului worker.
 worker:
