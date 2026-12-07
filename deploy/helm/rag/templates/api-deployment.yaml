@@ -173,8 +173,8 @@ spec:
               # 50 de miimi de nucleu. Serviciul mai mult așteaptă răspunsuri
               # decât calculează, deci în repaus consumă mult sub această valoare.
               cpu: 50m
-              # Cât ocupă procesul în repaus (măsurat: 92–104 MiB), cu puțină
-              # rezervă.
+              # Cât ocupă procesul în repaus (măsurat: 92 MiB la pornire, 125 MiB
+              # după mai multe încărcări mari).
               memory: 128Mi
             # Plafon: cât are voie cel mult.
             limits:
@@ -184,10 +184,12 @@ spec:
               # Limitează efectul unei scurgeri de memorie sau al unui atac
               # care urmărește consumul resurselor nodului.
               # Valoarea acoperă cazul cel mai încărcat: procesul în repaus
-              # (104 MiB), calculele Argon2 simultane (MAX_PARALLEL_HASHES din
+              # (125 MiB), calculele Argon2 simultane (MAX_PARALLEL_HASHES din
               # app/passwords.py, câte 64 MiB) și încărcările simultane
               # (MAX_PARALLEL_UPLOADS din app/main.py, câte 12 MiB măsurați),
-              # adică 268 MiB, plus rezervă.
+              # adică 289 MiB, plus rezervă. În limită intră și copiile
+              # fișierelor din /tmp ținute de nucleu în memorie; pe acelea
+              # nucleul le eliberează singur când se atinge plafonul.
               memory: 384Mi
           # Unde apar în container volumele podului, definite mai jos.
           volumeMounts:
