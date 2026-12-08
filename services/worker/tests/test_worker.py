@@ -5,7 +5,8 @@ Verifică două lucruri:
 - codul cu care răspunde /healthz, după care Kubernetes hotărăște dacă
   repornește workerul: 200 înseamnă „bucla lucrează", 503 înseamnă „bucla e
   blocată";
-- că un mesaj luat din coadă și prelucrat e și confirmat.
+- că un mesaj luat din coadă e confirmat, fie că pornește o prelucrare, fie
+  că nu poate fi înțeles sau că documentul lui nu poate fi citit.
 
 Testele pentru /healthz pornesc serverul de infrastructură adevărat și îi trimit cereri HTTP,
 la fel cum face Kubernetes. Bucla de lucru nu e pornită: starea ei (vie sau
@@ -15,17 +16,24 @@ Un test e o funcție al cărei nume începe cu test_. Programul pytest le
 găsește singur și le rulează pe rând. Un test trece dacă linia lui „assert"
 e adevărată.
 
-Se rulează cu: uv run pytest   (din services/worker)
+Testele pasului de lucru au nevoie de o bază de date PostgreSQL cu migrările
+aplicate. Se rulează cu: scripts/test-worker.sh
 """
 
 import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 from app import main
 from common.memory_queue import MemoryQueue
+from tests.helpers import new_version, publish_version, read_pages_text, read_state
+
+# Dosarul cu fișierele de probă, aflat lângă acest fișier.
+FILES = Path(__file__).parent / "files"
 
 
 def start_server():
@@ -81,14 +89,59 @@ def test_healthz_returns_503_when_loop_is_stalled():
     assert status_code == 503
 
 
-def test_un_mesaj_prelucrat_e_scos_din_coada_si_confirmat():
-    # MemoryQueue: coadă ținută în memorie, cu aceleași metode ca cea reală.
-    queue = MemoryQueue()
-    queue.publish("ingest", {"version_id": "00000000-0000-0000-0000-000000000001"})
+def test_un_mesaj_prelucrat_e_scos_din_coada_si_confirmat(monkeypatch):
+    version_id = new_version()
+    pdf = (FILES / "two_pages.pdf").read_bytes()
+    queue = publish_version(monkeypatch, version_id, pdf)
 
     main.work_once(queue)
 
     # Coada nu mai are niciun mesaj care așteaptă.
     assert queue.waiting["ingest"] == []
     # Niciun mesaj livrat nu a rămas neconfirmat.
+    assert queue.unconfirmed == {}
+    # Prelucrarea s-a încheiat, iar paginile sunt în bază, în ordine.
+    state = read_state(version_id)
+    assert state.version_status == "ocr_done"
+    assert state.job_status == "done"
+    assert state.pages_count == 2
+    assert read_pages_text(version_id) == ["Pagina unu", "Pagina doi"]
+
+
+def test_un_pdf_care_nu_poate_fi_citit_e_marcat_esuat(monkeypatch):
+    version_id = new_version()
+    # Începe ca un PDF, dar nu are nimic din ce îi trebuie unuia.
+    queue = publish_version(monkeypatch, version_id, b"%PDF-1.4 fara continut")
+
+    main.work_once(queue)
+
+    state = read_state(version_id)
+    assert state.version_status == "failed"
+    assert state.job_status == "failed"
+    # Eroarea de citire e notată în job.
+    assert state.last_error != ""
+    # Mesajul e confirmat: documentul nu e reluat.
+    assert queue.unconfirmed == {}
+
+
+def test_un_mesaj_neinteles_e_scos_din_coada():
+    queue = MemoryQueue()
+    # Mesaj fără version_id. Neconfirmat, s-ar întoarce în coadă la nesfârșit.
+    queue.publish("ingest", {"altceva": "fără id"})
+
+    main.work_once(queue)
+
+    assert queue.waiting["ingest"] == []
+    assert queue.unconfirmed == {}
+
+
+def test_mesajul_pentru_o_versiune_stearsa_e_scos_din_coada():
+    queue = MemoryQueue()
+    # uuid.uuid4() generează un identificator aleator, pentru care nu există
+    # nicio versiune: ca după ștergerea documentului înaintea prelucrării.
+    queue.publish("ingest", {"version_id": str(uuid.uuid4())})
+
+    main.work_once(queue)
+
+    assert queue.waiting["ingest"] == []
     assert queue.unconfirmed == {}

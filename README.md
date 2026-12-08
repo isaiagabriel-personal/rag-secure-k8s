@@ -123,20 +123,20 @@ Serviciile sunt scrise în Python și folosesc [uv](https://docs.astral.sh/uv/)
 ```
 cd services/api
 uv sync                  # instalează bibliotecile în .venv
-uv run pytest            # rulează testele
 uv run ruff check .      # verifică codul
 uv run ruff format .     # formatează codul
 ```
 
-Testele serviciului `api` au nevoie de o bază de date, deci se rulează cu un
-script, din rădăcina repo-ului. Scriptul pornește un container PostgreSQL gol
-(Docker trebuie să ruleze), aplică migrările, rulează testele și șterge
-containerul. Prima rulare descarcă imaginea bazei de date (aproximativ
-670 MB); următoarele durează câteva secunde.
+Testele au nevoie de o bază de date, deci se rulează cu câte un script pentru
+fiecare serviciu, din rădăcina repo-ului. Scriptul pornește un container
+PostgreSQL gol (Docker trebuie să ruleze), aplică migrările, rulează testele
+și șterge containerul. Prima rulare descarcă imaginea bazei de date
+(aproximativ 670 MB); următoarele durează câteva secunde.
 
 ```
-scripts/test-api.sh                       # toate testele
+scripts/test-api.sh                       # toate testele serviciului api
 scripts/test-api.sh tests/test_auth.py    # un singur fișier
+scripts/test-worker.sh                    # toate testele serviciului worker
 ```
 
 ### Schimbări în cod, fără commit

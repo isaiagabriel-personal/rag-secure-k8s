@@ -78,6 +78,18 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.database.workerUserPasswordSecret.name }}
                   key: {{ .Values.database.workerUserPasswordSecret.key }}
+            # Variabilele din care app/storage.py se conectează la stocarea de
+            # fișiere, de unde workerul ia documentele încărcate. Textul de
+            # conectare conține cheia contului de stocare, deci e citit din
+            # Secret la pornirea podului.
+            - name: BLOB_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.storage.connectionStringSecret.name }}
+                  key: {{ .Values.storage.connectionStringSecret.key }}
+            # Containerul din stocare în care stau fișierele aplicației.
+            - name: BLOB_CONTAINER
+              value: {{ .Values.storage.container | quote }}
             # Variabilele din care app/messages.py se conectează la RabbitMQ.
             # Adresa e Service-ul „rabbitmq" din acest chart (rabbitmq.yaml),
             # pe portul standard al protocolului AMQP.
@@ -150,3 +162,20 @@ spec:
               # Limitează efectul unei scurgeri de memorie sau al unui atac
               # care urmărește consumul resurselor nodului.
               memory: 256Mi
+          # Unde apar în container volumele podului, definite mai jos.
+          volumeMounts:
+            # Singurul dosar în care procesul poate scrie. Python își pune
+            # fișierele temporare în /tmp; acolo stă un document cât timp e
+            # prelucrat.
+            - name: tmp
+              mountPath: /tmp
+      # Volumele podului: dosare puse în container din afara imaginii.
+      volumes:
+        # Numele leagă volumul de intrarea din volumeMounts.
+        - name: tmp
+          # Dosar gol, creat la pornirea podului și șters odată cu el. Stă pe
+          # discul nodului pe care rulează podul.
+          emptyDir:
+            # Cât are voie să ocupe. La depășire, kubelet-ul scoate podul de pe
+            # nod, iar Deployment-ul creează altul în locul lui.
+            sizeLimit: {{ .Values.worker.tmpSizeLimit }}

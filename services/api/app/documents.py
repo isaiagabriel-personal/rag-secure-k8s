@@ -18,7 +18,7 @@ from common.database import get_engine
 router = APIRouter()
 
 # Prin el ajung erorile în jurnalul podului (kubectl logs).
-logger = logging.getLogger(__name__)
+log = logging.getLogger(__name__)
 
 # Primii octeți ai oricărui fișier PDF.
 PDF_START = b"%PDF-"
@@ -108,7 +108,7 @@ def upload_document(
     try:
         store.save(blob_path, file.file)
     except Exception as error:
-        logger.exception("Fișierul nu a putut fi scris în stocare.")
+        log.exception("Fișierul nu a putut fi scris în stocare.")
         raise HTTPException(
             503, "Stocarea de fișiere nu răspunde. Încearcă din nou."
         ) from error
@@ -169,7 +169,7 @@ def upload_document(
         finally:
             queue.close()
     except Exception as error:
-        logger.exception("Mesajul de prelucrare nu a putut fi trimis.")
+        log.exception("Mesajul de prelucrare nu a putut fi trimis.")
         with get_engine().begin() as connection:
             # Odată cu documentul, baza îi șterge versiunea și jobul
             # (ON DELETE CASCADE).

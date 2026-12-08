@@ -36,7 +36,7 @@ if (versiunea e deja procesată?) then (da)
 else (nu)
 endif
 if (PDF-ul are text nativ?) then (da)
-  :Extrage textul cu pymupdf;
+  :Extrage textul cu pypdf;
   :Rulează detectorul de text ascuns
   (culoare, font, poziție, zero-width, metadate);
 else (nu)

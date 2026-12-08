@@ -8,6 +8,7 @@ tastatură, ca să nu rămână în istoricul terminalului:
 """
 
 import getpass
+import logging
 import sys
 
 from pydantic import ValidationError
@@ -16,6 +17,9 @@ from sqlalchemy import text
 from app.auth import RegisterRequest
 from app.passwords import hash_password
 from common.database import get_engine
+
+# Obiectul prin care acest fișier scrie mesaje. __name__ e numele modulului.
+log = logging.getLogger(__name__)
 
 
 def create_admin(email: str, display_name: str, password: str) -> bool:
@@ -46,6 +50,8 @@ def create_admin(email: str, display_name: str, password: str) -> bool:
 
 def main() -> None:
     """Citește argumentele și parola, apoi creează contul."""
+    # Mesajele de la INFO în sus sunt scrise la terminal, doar cu textul lor.
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     # sys.argv: numele programului, urmat de argumentele din comandă.
     if len(sys.argv) != 3:
         sys.exit('Folosire: python -m app.create_admin adresa "Nume afișat"')
@@ -62,7 +68,7 @@ def main() -> None:
         sys.exit(str(error))
     # Tabela users cere adresa cu litere mici.
     if create_admin(account.email.lower(), account.display_name, account.password):
-        print("Contul de administrator a fost creat.")
+        log.info("Contul de administrator a fost creat.")
     else:
         sys.exit("Adresa are deja cont. Nu am schimbat nimic.")
 

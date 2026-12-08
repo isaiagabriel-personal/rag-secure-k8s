@@ -4,7 +4,7 @@ from typing import BinaryIO
 
 from azure.storage.blob import BlobServiceClient
 
-# Mărimea, în octeți, a unei bucăți trimise către stocare.
+# Mărimea, în octeți, a unei bucăți trimise către stocare sau primite de la ea.
 BLOCK_BYTES = 4 * 1024 * 1024
 
 
@@ -18,8 +18,13 @@ class BlobStore:
         # fișierul întreg în memorie și îl trimite într-o singură cerere; peste
         # ea, îl trimite în bucăți de câte BLOCK_BYTES. Valoarea ei implicită
         # e 64 MB, mai mult decât are voie să ocupe un pod.
+        # max_single_get_size: cât aduce prima cerere a unei descărcări.
+        # Valoarea ei implicită e 32 MB; cu BLOCK_BYTES, și prima bucată e la
+        # fel de mică precum cele care urmează.
         account = BlobServiceClient.from_connection_string(
-            connection_string, max_single_put_size=BLOCK_BYTES
+            connection_string,
+            max_single_put_size=BLOCK_BYTES,
+            max_single_get_size=BLOCK_BYTES,
         )
         # Containerul: grupul în care stau toate fișierele aplicației.
         self.container = account.get_container_client(container_name)
@@ -36,9 +41,15 @@ class BlobStore:
         """
         self.container.upload_blob(name=path, data=file)
 
-    def load(self, path: str) -> bytes:
-        """Întoarce conținutul fișierului de la calea dată."""
-        return self.container.download_blob(path).readall()
+    def load(self, path: str, file: BinaryIO) -> None:
+        """Scrie conținutul de la calea dată într-un fișier deschis pentru scriere.
+
+        Conținutul e adus bucată cu bucată și fiecare bucată e scrisă imediat,
+        deci nu ajunge întreg în memorie.
+        """
+        # download_blob deschide descărcarea; readinto aduce bucățile și le
+        # scrie pe rând în fișierul primit.
+        self.container.download_blob(path).readinto(file)
 
     def delete(self, path: str) -> None:
         """Șterge fișierul de la calea dată."""

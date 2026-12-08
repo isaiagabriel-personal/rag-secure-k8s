@@ -24,9 +24,9 @@ class MemoryBlobStore:
             raise FileExistsError(path)
         self.files[path] = file.read()
 
-    def load(self, path: str) -> bytes:
-        """Întoarce conținutul fișierului de la calea dată."""
-        return self.files[path]
+    def load(self, path: str, file: BinaryIO) -> None:
+        """Scrie conținutul de la calea dată într-un fișier deschis pentru scriere."""
+        file.write(self.files[path])
 
     def delete(self, path: str) -> None:
         """Șterge fișierul de la calea dată."""

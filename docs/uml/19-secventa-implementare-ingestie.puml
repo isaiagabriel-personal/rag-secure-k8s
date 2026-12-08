@@ -12,7 +12,7 @@ database "PostgreSQL" as DB
 participant "AzureBlobStore" as B
 participant "RabbitMqQueue" as Q
 participant "worker-ocr\nOcrWorker" as O
-participant "TesseractOcr /\npymupdf" as T
+participant "TesseractOcr /\npypdf" as T
 participant "HiddenTextDetector" as H
 participant "worker-index\nIndexWorker" as I
 participant "BgeM3Embeddings" as E

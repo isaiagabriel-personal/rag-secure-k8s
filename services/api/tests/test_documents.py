@@ -65,7 +65,7 @@ def test_proprietarul_incarca_un_document(monkeypatch):
     assert version.status == "uploaded"
     assert str(version.uploaded_by) == owner["id"]
     # Fișierul e în stocare, la calea scrisă în rând.
-    assert store.load(version.blob_path) == content
+    assert store.files[version.blob_path] == content
     # Etapa de scoatere a textului e în evidență, iar workerul e anunțat.
     job = find_job(version.id)
     assert (job.type, job.status) == ("ocr", "queued")

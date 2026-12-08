@@ -61,16 +61,12 @@ jobs:
       - name: Ruff (format)
         run: uv run ruff format --check . ../common
 
-      # Testele serviciului api au nevoie de o bază de date. Scriptul pornește
-      # un container PostgreSQL pe runner, aplică migrările, rulează testele
-      # și șterge containerul.
-      - name: Teste (api, cu baza de date)
-        if: matrix.service == 'api'
-        run: ../../scripts/test-api.sh
-
-      - name: Teste
-        if: matrix.service != 'api'
-        run: uv run pytest
+      # Testele au nevoie de o bază de date. Fiecare serviciu are scriptul lui
+      # (scripts/test-api.sh, scripts/test-worker.sh), care pornește un
+      # container PostgreSQL pe runner, aplică migrările, rulează testele și
+      # șterge containerul.
+      - name: Teste (cu baza de date)
+        run: ../../scripts/test-${{ matrix.service }}.sh
   # Caută parole, chei și tokenuri în tot istoricul repo-ului. Rulează în
   # paralel cu jobul test. Aceeași verificare există și la commit, pe laptop,
   # dar acolo poate fi ocolită; aici nu.
