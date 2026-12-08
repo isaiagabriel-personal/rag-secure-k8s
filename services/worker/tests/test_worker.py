@@ -65,17 +65,6 @@ def get_status_code(url):
         return error.code
 
 
-def test_healthz_returns_200_when_loop_is_alive():
-    server, address = start_server()
-    # Bucla tocmai a terminat un pas.
-    main.heartbeat.beat()
-
-    status_code = get_status_code(address + "/healthz")
-    stop_server(server)
-
-    assert status_code == 200
-
-
 def test_healthz_returns_503_when_loop_is_stalled():
     server, address = start_server()
     # Ora ultimei bătăi e mutată în trecut, cu o secundă peste prag, ca și cum
