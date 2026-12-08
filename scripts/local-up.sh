@@ -110,6 +110,14 @@ if ! kubectl --context "$CONTEXT" -n rag get secret postgres-app-user >/dev/null
   kubectl --context "$CONTEXT" -n rag create secret generic postgres-app-user \
     --from-literal=password="$(openssl rand -hex 24)"
 fi
+# Secretul „postgres-app-worker" ține, sub cheia „password", parola rolului
+# app_worker, cu care worker se conectează la bază. Rolul e creat de migrări,
+# care primesc aceeași parolă. E creat o singură dată; unul existent e păstrat,
+# fiindcă o parolă nouă nu s-ar mai potrivi cu cea cu care a fost creat rolul.
+if ! kubectl --context "$CONTEXT" -n rag get secret postgres-app-worker >/dev/null 2>&1; then
+  kubectl --context "$CONTEXT" -n rag create secret generic postgres-app-worker \
+    --from-literal=password="$(openssl rand -hex 24)"
+fi
 
 # --- 7. Baza de date ---
 # PostgreSQL rulează în cluster doar local, deci e descris separat de chart-ul

@@ -77,6 +77,14 @@ database:
   appUserPasswordSecret:
     name: postgres-app-user
     key: password
+  # Utilizatorul cu care se conectează worker: are drepturi doar pe tabelele
+  # de care are nevoie prelucrarea documentelor. E creat de migrări.
+  workerUser: app_worker
+  # Secretul din care se citește parola lui. Secretul nu face parte din chart:
+  # există dinainte în namespace, iar aici e doar numit.
+  workerUserPasswordSecret:
+    name: postgres-app-worker
+    key: password
 
 # Stocarea de fișiere în care api scrie documentele încărcate.
 # Valorile implicite sunt cele ale clusterului local (deploy/local/azurite.yaml).

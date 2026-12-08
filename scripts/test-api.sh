@@ -20,10 +20,11 @@ CONTAINER=rag-test-postgres
 # Portul de pe calculator pe care răspunde baza de test.
 PORT=55432
 
-# Parolele bazei de test, generate la fiecare rulare: a administratorului și
-# a utilizatorului app_user.
+# Parolele bazei de test, generate la fiecare rulare: a administratorului, a
+# utilizatorului app_user și a utilizatorului app_worker.
 ADMIN_PASSWORD="$(openssl rand -hex 16)"
 APP_USER_PASSWORD="$(openssl rand -hex 16)"
+APP_WORKER_PASSWORD="$(openssl rand -hex 16)"
 
 # Șterge containerul, cu tot cu datele lui, la ieșirea din script, oricum
 # s-ar termina: teste trecute, teste picate sau Ctrl+C.
@@ -63,7 +64,7 @@ cd "$REPO/services/api"
 # --- 2. Migrările, ca administrator ---
 # Variabilele scrise în fața comenzii sunt valabile doar pentru ea.
 DB_USER=postgres DB_PASSWORD="$ADMIN_PASSWORD" APP_USER_PASSWORD="$APP_USER_PASSWORD" \
-  uv run alembic upgrade head
+  APP_WORKER_PASSWORD="$APP_WORKER_PASSWORD" uv run alembic upgrade head
 
 # --- 3. Testele, cu utilizatorul aplicației ---
 # "$@": argumentele date scriptului, trimise mai departe la pytest.
