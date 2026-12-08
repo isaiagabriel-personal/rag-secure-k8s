@@ -40,7 +40,7 @@ if (PDF-ul are text nativ?) then (da)
   :Rulează detectorul de text ascuns
   (culoare, font, poziție, zero-width, metadate);
 else (nu)
-  :OCR cu ocrmypdf / Tesseract (ron+eng);
+  :OCR cu pdftoppm / Tesseract (ron);
 endif
 :Scrie pages (cu suspicious);
 if (pagini suspecte și QUARANTINE_MODE = block?) then (da)

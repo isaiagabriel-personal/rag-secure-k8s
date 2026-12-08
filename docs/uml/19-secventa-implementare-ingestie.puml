@@ -36,7 +36,7 @@ alt status != uploaded
 else
   O -> DB : UPDATE status=ocr_running
   O -> B : get(blob_path)
-  O -> T : extract(pdf)  (text nativ sau OCR ron+eng)
+  O -> T : extract(pdf)  (text nativ sau OCR ron)
   T --> O : pagini
   O -> H : analyze(pagina) pentru fiecare pagină
   H --> O : motive (white_text, tiny_font, offpage, zero_width, metadata)

@@ -80,7 +80,7 @@ def test_healthz_returns_503_when_loop_is_stalled():
     server, address = start_server()
     # Ora ultimei bătăi e mutată în trecut, cu o secundă peste prag, ca și cum
     # bucla n-ar mai fi terminat niciun pas de atunci. Testul nu așteaptă
-    # astfel 30 de secunde ca să aibă un worker blocat.
+    # astfel până la prag ca să aibă un worker blocat.
     main.heartbeat.last_beat = time.monotonic() - main.STALLED_AFTER_SECONDS - 1
 
     status_code = get_status_code(address + "/healthz")

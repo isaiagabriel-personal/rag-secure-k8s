@@ -13,7 +13,7 @@ package "Cluster Kubernetes" {
   package "namespace rag" {
     [web\nReact, servit de nginx] as WEB
     [api\nFastAPI\n+ InjectionGuard + OutputFilter] as API
-    [worker-ocr\npypdf, ocrmypdf,\nHiddenTextDetector] as OCR
+    [worker-ocr\npypdf, Tesseract,\nHiddenTextDetector] as OCR
     [worker-index\nbge-m3] as IDX
     [llm\nvLLM (rezervă: Ollama)\n(node pool GPU)] as LLM
     [Secrets Store CSI\n(Key Vault)] as CSI

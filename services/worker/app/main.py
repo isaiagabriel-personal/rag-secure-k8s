@@ -22,7 +22,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 
 from app.jobs import fail_job, find_blob_path, finish_job, start_job
 from app.messages import open_queue
-from app.pdf_text import read_pages
+from app.pdf_text import OCR_TIMEOUT, read_pages
 from app.storage import get_blob_store
 
 # Obiectul prin care acest fișier scrie în jurnalul podului. __name__ e
@@ -32,8 +32,10 @@ log = logging.getLogger(__name__)
 # Portul serverului de infrastructură. Diferit de 8000, portul lui api,
 # ca cele două servicii să poată rula simultan pe același calculator.
 PORT = 9000
-# După câte secunde fără niciun pas terminat bucla e socotită blocată.
-STALLED_AFTER_SECONDS = 30
+# După câte secunde fără niciun pas terminat bucla e socotită blocată. Un pas
+# e un mesaj sau o pagină de document. O pagină poate dura cât timpul maxim
+# al celor două programe de OCR; peste el se adaugă o rezervă.
+STALLED_AFTER_SECONDS = 2 * OCR_TIMEOUT + 30
 
 # Câți pași a terminat bucla de la pornirea procesului.
 LOOP_ITERATIONS = Counter(
@@ -43,7 +45,7 @@ LOOP_ITERATIONS = Counter(
 
 
 class Heartbeat:
-    """Ține minte când a terminat bucla ultimul pas."""
+    """Ține minte când a terminat bucla ultimul pas: un mesaj sau o pagină."""
 
     def __init__(self):
         self.beat()
@@ -130,7 +132,9 @@ def process(content):
         # versiunea e marcată eșuată pe loc, cu eroarea notată. E prins orice
         # fel de eroare, fiindcă un fișier stricat poate opri citirea oriunde.
         try:
-            pages = read_pages(pdf_file.name)
+            # beat e dat fără paranteze: read_pages îl cheamă după fiecare
+            # pagină, ca un document lung să nu pară o buclă blocată.
+            pages = read_pages(pdf_file.name, heartbeat.beat)
         except Exception as error:
             # log.exception scrie și drumul erorii prin cod.
             log.exception(f"Versiunea {version_id} nu a putut fi citită.")

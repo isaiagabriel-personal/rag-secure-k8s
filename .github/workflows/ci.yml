@@ -61,6 +61,15 @@ jobs:
       - name: Ruff (format)
         run: uv run ruff format --check . ../common
 
+      # Testele workerului cheamă pdftoppm și tesseract, aceleași programe pe
+      # care le are imaginea lui. „if" lasă pasul să ruleze doar când jobul
+      # e pentru worker; api nu are nevoie de ele.
+      - name: Instaleaza programele de OCR
+        if: matrix.service == 'worker'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ron
+
       # Testele au nevoie de o bază de date. Fiecare serviciu are scriptul lui
       # (scripts/test-api.sh, scripts/test-worker.sh), care pornește un
       # container PostgreSQL pe runner, aplică migrările, rulează testele și

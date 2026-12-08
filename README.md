@@ -139,6 +139,11 @@ scripts/test-api.sh tests/test_auth.py    # un singur fișier
 scripts/test-worker.sh                    # toate testele serviciului worker
 ```
 
+Testele workerului citesc și o pagină scanată, deci cer pe mașină programele
+`pdftoppm` (din Poppler) și `tesseract`, cu modelul pentru română. Pe macOS:
+`brew install poppler tesseract tesseract-lang`. Pe Debian sau Ubuntu:
+`sudo apt-get install poppler-utils tesseract-ocr tesseract-ocr-ron`.
+
 ### Schimbări în cod, fără commit
 
 `scripts/local-up.sh` instalează imaginile publicate de pipeline pentru ultimul

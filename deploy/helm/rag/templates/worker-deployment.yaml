@@ -106,7 +106,8 @@ spec:
                   name: {{ .Values.rabbitmq.passwordSecret.name }}
                   key: {{ .Values.rabbitmq.passwordSecret.key }}
           # Liveness: „bucla de lucru mai înaintează?". Serviciul răspunde cu
-          # 503 dacă bucla nu a mai terminat niciun pas de 30 de secunde. Dacă
+          # 503 dacă bucla nu a mai terminat niciun pas (un mesaj sau o pagină de
+          # document) de 150 de secunde, pragul din app/main.py. Dacă
           # proba eșuează de failureThreshold ori la rând, kubelet-ul repornește
           # containerul.
           livenessProbe:
@@ -122,7 +123,7 @@ spec:
             # Câte secunde se așteaptă răspunsul înainte să fie socotit eșec.
             timeoutSeconds: 2
             # Câte eșecuri la rând duc la repornire (aici: 30 de secunde, peste
-            # cele 30 după care serviciul începe să răspundă cu 503).
+            # cele 150 după care serviciul începe să răspundă cu 503).
             failureThreshold: 3
           # Reguli de securitate impuse de Kubernetes acestui container,
           # indiferent de ce prevede imaginea. Dacă imaginea le încalcă,
@@ -160,8 +161,9 @@ spec:
               cpu: 500m
               # La depășire, containerul e oprit de nucleu (OOMKilled) și repornit.
               # Limitează efectul unei scurgeri de memorie sau al unui atac
-              # care urmărește consumul resurselor nodului.
-              memory: 256Mi
+              # care urmărește consumul resurselor nodului. Vârful măsurat la
+              # OCR e de aproximativ 220Mi (Python 90Mi + Tesseract 130Mi).
+              memory: 512Mi
           # Unde apar în container volumele podului, definite mai jos.
           volumeMounts:
             # Singurul dosar în care procesul poate scrie. Python își pune
