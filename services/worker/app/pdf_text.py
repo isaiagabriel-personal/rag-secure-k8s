@@ -4,6 +4,8 @@ import subprocess
 
 from pypdf import PdfReader
 
+from common.normalize import normalize
+
 # Limba pe care o caută Tesseract: „ron" e modelul pentru română.
 OCR_LANGUAGE = "ron"
 # Rezoluția la care e desenată pagina, în puncte pe inch; text, fiindcă e
@@ -17,7 +19,8 @@ def read_pages(path: str, page_done=lambda: None) -> list[str]:
     """Întoarce textul fiecărei pagini a PDF-ului de la calea dată, în ordine.
 
     O pagină fără niciun caracter scris în ea, de exemplu una scanată, e
-    citită prin OCR. page_done e o funcție chemată după fiecare pagină
+    citită prin OCR. Textul fiecărei pagini e adus la o singură formă de
+    scriere (common/normalize.py). page_done e o funcție chemată după fiecare pagină
     terminată; dacă lipsește, nu se cheamă nimic.
     """
     # PdfReader deschide fișierul; fiecare pagină e citită abia când îi vine
@@ -32,7 +35,7 @@ def read_pages(path: str, page_done=lambda: None) -> list[str]:
         # strip() taie spațiile și rândurile goale de la capete.
         if not text.strip():
             text = ocr_page(path, page_no)
-        pages.append(text)
+        pages.append(normalize(text))
         page_done()
     return pages
 
