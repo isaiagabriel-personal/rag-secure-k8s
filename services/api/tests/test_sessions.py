@@ -9,8 +9,8 @@ cereri, iar un client împărțit ar duce cookie-ul unui test în următorul.
 
 from sqlalchemy import text
 
-from app.db import get_engine
 from app.tokens import hash_refresh_token, read_access_token
+from common.database import get_engine
 from tests.helpers import (
     find_refresh_token,
     find_user,

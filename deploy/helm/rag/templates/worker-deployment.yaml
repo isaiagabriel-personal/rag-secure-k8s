@@ -61,6 +61,23 @@ spec:
               containerPort: 9000
           # Variabilele de mediu ale containerului.
           env:
+            # Variabilele din care common/database.py alcătuiește adresa bazei de date.
+            - name: DB_HOST
+              value: {{ .Values.database.host | quote }}
+            - name: DB_PORT
+              value: {{ .Values.database.port | quote }}
+            - name: DB_NAME
+              value: {{ .Values.database.name | quote }}
+            # worker se conectează cu rolul lui, care are drepturi doar pe
+            # tabelele prelucrării.
+            - name: DB_USER
+              value: {{ .Values.database.workerUser | quote }}
+            # Parola nu e scrisă în chart: e citită din Secret la pornirea podului.
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.workerUserPasswordSecret.name }}
+                  key: {{ .Values.database.workerUserPasswordSecret.key }}
             # Variabilele din care app/messages.py se conectează la RabbitMQ.
             # Adresa e Service-ul „rabbitmq" din acest chart (rabbitmq.yaml),
             # pe portul standard al protocolului AMQP.

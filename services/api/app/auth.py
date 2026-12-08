@@ -6,7 +6,6 @@ from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import Row, text
 
-from app.db import get_engine
 from app.passwords import DUMMY_HASH, hash_password, password_matches
 from app.tokens import (
     REFRESH_TOKEN_DAYS,
@@ -15,6 +14,7 @@ from app.tokens import (
     new_refresh_token,
     read_access_token,
 )
+from common.database import get_engine
 
 # Grupul rutelor din acest fișier; app/main.py îl adaugă la aplicație.
 router = APIRouter()

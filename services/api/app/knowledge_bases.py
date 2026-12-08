@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, Row, text
 
 from app.auth import current_user
-from app.db import get_engine
+from common.database import get_engine
 
 # Grupul rutelor din acest fișier; app/main.py îl adaugă la aplicație.
 router = APIRouter()

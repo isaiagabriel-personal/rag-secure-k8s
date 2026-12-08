@@ -10,6 +10,12 @@ dependencies = [
     "pika>=1.5.1",
     # Publică metricile workerului pe /metrics pentru Prometheus.
     "prometheus-client>=0.26.0",
+    # Driverul PostgreSQL: deschide conexiunea și vorbește protocolul bazei.
+    # Extra [binary] aduce driverul gata compilat, împreună cu biblioteca de
+    # sistem a PostgreSQL (libpq), ca imaginea să nu aibă nevoie de ea separat.
+    "psycopg[binary]>=3.3.9",
+    # Stratul de lucru cu baza de date: ține conexiunile și tranzacțiile.
+    "sqlalchemy>=2.1.10",
 ]
 
 [tool.pytest.ini_options]

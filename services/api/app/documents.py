@@ -9,10 +9,10 @@ from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 
 from app.auth import current_user
-from app.db import get_engine
 from app.knowledge_bases import check_role
 from app.messages import open_queue
 from app.storage import get_blob_store
+from common.database import get_engine
 
 # Grupul rutelor din acest fișier; app/main.py îl adaugă la aplicație.
 router = APIRouter()

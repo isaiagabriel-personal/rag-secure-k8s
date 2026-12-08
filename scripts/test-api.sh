@@ -55,7 +55,7 @@ for attempt in $(seq 1 60); do
   sleep 1
 done
 
-# Adresa bazei de test, citită de app/db.py.
+# Adresa bazei de test, citită de common/database.py.
 export DB_HOST=127.0.0.1 DB_PORT="$PORT" DB_NAME=rag
 # Cheia cu care sunt semnate tokenurile în teste, generată la fiecare rulare.
 export JWT_SIGNING_KEY="$(openssl rand -hex 32)"

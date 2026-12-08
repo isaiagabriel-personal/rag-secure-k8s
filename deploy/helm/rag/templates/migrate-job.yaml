@@ -40,7 +40,7 @@ spec:
           image: '{{ .Values.api.image.repository }}:{{ required "api.image.tag lipseste; se da cu --set api.image.tag=<sha>" .Values.api.image.tag }}'
           # Comanda rulată în locul celei din imagine (serverul web).
           command: ["/app/.venv/bin/alembic", "upgrade", "head"]
-          # Variabilele din care app/db.py alcătuiește adresa bazei de date.
+          # Variabilele din care common/database.py alcătuiește adresa bazei de date.
           env:
             - name: DB_HOST
               value: {{ .Values.database.host | quote }}

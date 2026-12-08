@@ -4,8 +4,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.create_admin import create_admin
-from app.db import get_engine
 from app.main import app
+from common.database import get_engine
 
 
 def new_client() -> TestClient:

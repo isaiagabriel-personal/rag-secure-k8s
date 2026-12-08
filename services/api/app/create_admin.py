@@ -14,8 +14,8 @@ from pydantic import ValidationError
 from sqlalchemy import text
 
 from app.auth import RegisterRequest
-from app.db import get_engine
 from app.passwords import hash_password
+from common.database import get_engine
 
 
 def create_admin(email: str, display_name: str, password: str) -> bool:

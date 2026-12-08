@@ -3,7 +3,9 @@
 Adresa e alcătuită din variabile de mediu.
 
 Fiecare mediu (laptop, clusterul local, Azure) are altă adresă și altă parolă,
-deci ele vin din afara codului. Variabilele citite:
+deci ele vin din afara codului. Fiecare serviciu se conectează cu utilizatorul
+lui: api cu app_user, worker cu app_worker, migrările cu administratorul.
+Variabilele citite:
 
     DB_HOST      numele sau adresa serverului PostgreSQL
     DB_PORT      portul serverului
@@ -16,7 +18,7 @@ import os
 
 from sqlalchemy import URL, Engine, create_engine
 
-# Motorul: ține conexiunile deschise către bază și le împarte cererilor.
+# Motorul: ține conexiunile deschise către bază și le dă codului care le cere.
 # Gol până la prima folosire.
 engine = None
 

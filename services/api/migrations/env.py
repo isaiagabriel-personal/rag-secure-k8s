@@ -10,7 +10,7 @@ import logging
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from app.db import database_url
+from common.database import database_url
 
 # Afișează mesajele Alembic, de exemplu ce migrare rulează. Fără aceste linii
 # comenzile ar lucra fără să scrie nimic pe ecran.

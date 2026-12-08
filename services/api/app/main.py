@@ -25,8 +25,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import auth, documents, knowledge_bases
-from app.db import get_engine
 from app.tokens import read_access_token
+from common.database import get_engine
 
 # Aplicația. uvicorn o găsește după numele „app" (app.main:app).
 app = FastAPI()
