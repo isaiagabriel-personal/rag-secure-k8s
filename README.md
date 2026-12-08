@@ -203,7 +203,8 @@ uv run alembic revision --rev-id 0009 -m "descriere"     # creează o migrare no
 La fiecare push, GitHub Actions (`.github/workflows/ci.yml`) verifică codul
 (ruff, teste, cele ale `api` pe o bază de date PostgreSQL pornită pe loc), caută secrete în tot istoricul (gitleaks), scanează imaginile
 (Trivy) și le publică în ghcr.io, pentru `linux/amd64` și `linux/arm64`, cu
-SHA-ul commit-ului ca tag.
+SHA-ul commit-ului ca tag. O vulnerabilitate critică oprește publicarea;
+excepțiile acceptate sunt în `.trivyignore`, fiecare cu motivul ei.
 
 ## Securitate
 

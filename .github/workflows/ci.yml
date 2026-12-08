@@ -168,6 +168,7 @@ jobs:
       #   prima rulare:  afișează în log vulnerabilitățile grave și critice
       #   a doua rulare: oprește jobul dacă există cel puțin una critică,
       #                  înainte ca imaginea să fie publicată
+      #                  (fără cele din .trivyignore, acceptate cu motiv scris)
       # Folderul trivy-cache păstrează baza de date între cele două rulări.
       - name: Trivy
         env:
@@ -175,7 +176,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/trivy-cache"
           docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" "$TRIVY" image --input /image.tar --severity HIGH,CRITICAL
-          docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" "$TRIVY" image --input /image.tar --severity CRITICAL --exit-code 1
+          docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" -v "$GITHUB_WORKSPACE/.trivyignore:/.trivyignore:ro" "$TRIVY" image --input /image.tar --severity CRITICAL --exit-code 1 --ignorefile /.trivyignore
       # Autentificare la ghcr.io cu tokenul temporar al rulării. Tokenul e dat
       # prin variabilă de mediu și citit de pe stdin, ca să nu apară în
       # linia de comandă și în loguri.

@@ -1,0 +1,10 @@
+# Vulnerabilități pe care Trivy le sare la rularea care oprește pipeline-ul.
+# Fiecare rând are deasupra motivul și condiția în care se șterge.
+# Rularea care doar afișează le arată în continuare în log.
+
+# libxml2: oprirea programului la citirea unui XML construit special.
+# Biblioteca vine în imaginea worker prin Tesseract (libarchive o cere).
+# Workerul nu citește XML: Tesseract primește o imagine PNG, nu fișierul
+# utilizatorului. Debian 13 nu are încă versiune reparată.
+# Se șterge când Debian publică reparația pentru trixie.
+CVE-2026-6653
