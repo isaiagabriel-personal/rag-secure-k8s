@@ -11,8 +11,8 @@ cloud "Microsoft Azure (West Europe)" as AZ {
   node "AKS – node pool system\n1–3 × Standard_D2s_v5" as NP1 {
     node "pod web ×2" as PWEB
     node "pod api ×2" as PAPI
-    node "pod worker-ocr ×0–10" as POCR
-    node "pod worker-index ×0–10" as PIDX
+    node "pod worker-ocr ×0–5" as POCR
+    node "pod worker-index ×0–5" as PIDX
     node "pod Traefik" as PING
     queue "pod RabbitMQ\n(cozile ingest, index, maintenance;\nvolum persistent)" as SB
     node "namespace monitoring:\npoduri Prometheus, Grafana,\nPrometheus Operator, kube-state-metrics" as PMON
