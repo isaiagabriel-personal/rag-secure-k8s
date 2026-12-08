@@ -2,7 +2,7 @@
 
 Are două părți care rulează în același proces:
 
-- bucla de lucru: repetă la nesfârșit un pas de procesare;
+- bucla de lucru: ia pe rând mesajele din coada ingest și le prelucrează;
 - un server HTTP mic, doar pentru infrastructură:
     /healthz  liveness: „bucla de lucru mai înaintează?"
     /metrics  contoare citite de Prometheus
@@ -17,11 +17,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 
+from app.messages import open_queue
+
 # Portul serverului de infrastructură. Diferit de 8000, portul lui api,
 # ca cele două servicii să poată rula simultan pe același calculator.
 PORT = 9000
-# Pauza dintre doi pași ai buclei, în secunde.
-LOOP_INTERVAL_SECONDS = 5
 # După câte secunde fără niciun pas terminat bucla e socotită blocată.
 STALLED_AFTER_SECONDS = 30
 
@@ -78,18 +78,29 @@ class InfraHandler(BaseHTTPRequestHandler):
         pass
 
 
-def work_once():
-    """Un pas al buclei. Scheletul nu are nimic de procesat."""
+def work_once(queue):
+    """Un pas al buclei: ia un mesaj din coada ingest și îl prelucrează.
+
+    queue e coada de mesaje: RabbitQueue în cluster, MemoryQueue în teste.
+    """
+    # receive așteaptă câteva secunde un mesaj. Între doi pași nu e nevoie de
+    # altă pauză: când coada e goală, așteptarea se face aici.
+    message = queue.receive("ingest")
+    if message is None:
+        return
+    # version_id e pus în mesaj de api, la încărcarea documentului.
+    print(f"Mesaj primit pentru versiunea {message.content['version_id']}.")
+    # Confirmarea vine după prelucrare: dacă procesul se oprește înainte de
+    # ea, RabbitMQ pune mesajul înapoi în coadă și îl livrează din nou.
+    queue.ack(message)
 
 
-def run_loop(stop):
+def run_loop(stop, queue):
     """Repetă pașii până când se cere oprirea."""
     while not stop.is_set():
-        work_once()
+        work_once(queue)
         LOOP_ITERATIONS.inc()
         heartbeat.beat()
-        # Așteaptă intervalul, dar se trezește imediat dacă se cere oprirea.
-        stop.wait(LOOP_INTERVAL_SECONDS)
 
 
 def main():
@@ -105,7 +116,10 @@ def main():
     # și în timp ce bucla lucrează.
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    run_loop(stop)
+    # O singură conexiune cu RabbitMQ, ținută cât rulează procesul.
+    queue = open_queue()
+    run_loop(stop, queue)
+    queue.close()
     server.shutdown()
 
 

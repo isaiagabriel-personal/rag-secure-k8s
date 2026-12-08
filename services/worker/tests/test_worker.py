@@ -1,10 +1,13 @@
 """Testele serviciului worker.
 
-Verifică singurul lucru după care Kubernetes hotărăște dacă repornește
-workerul: codul cu care răspunde /healthz. 200 înseamnă „bucla lucrează",
-503 înseamnă „bucla e blocată".
+Verifică două lucruri:
 
-Testele pornesc serverul de infrastructură adevărat și îi trimit cereri HTTP,
+- codul cu care răspunde /healthz, după care Kubernetes hotărăște dacă
+  repornește workerul: 200 înseamnă „bucla lucrează", 503 înseamnă „bucla e
+  blocată";
+- că un mesaj luat din coadă și prelucrat e și confirmat.
+
+Testele pentru /healthz pornesc serverul de infrastructură adevărat și îi trimit cereri HTTP,
 la fel cum face Kubernetes. Bucla de lucru nu e pornită: starea ei (vie sau
 blocată) e pusă de fiecare test, prin ora ultimei bătăi de inimă.
 
@@ -22,6 +25,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 
 from app import main
+from common.memory_queue import MemoryQueue
 
 
 def start_server():
@@ -75,3 +79,16 @@ def test_healthz_returns_503_when_loop_is_stalled():
     stop_server(server)
 
     assert status_code == 503
+
+
+def test_un_mesaj_prelucrat_e_scos_din_coada_si_confirmat():
+    # MemoryQueue: coadă ținută în memorie, cu aceleași metode ca cea reală.
+    queue = MemoryQueue()
+    queue.publish("ingest", {"version_id": "00000000-0000-0000-0000-000000000001"})
+
+    main.work_once(queue)
+
+    # Coada nu mai are niciun mesaj care așteaptă.
+    assert queue.waiting["ingest"] == []
+    # Niciun mesaj livrat nu a rămas neconfirmat.
+    assert queue.unconfirmed == {}

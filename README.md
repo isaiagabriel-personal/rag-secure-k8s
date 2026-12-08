@@ -20,11 +20,11 @@ Urcarea documentelor, căutarea, răspunsurile și interfața web nu sunt scrise
 | Componentă | Rol | Stadiu |
 | --- | --- | --- |
 | `api` | serviciul HTTP al aplicației | pornește; are rutele de stare și metrici, crearea de conturi de către administrator, autentificarea (token de acces, plus token de reîmprospătare într-un cookie), reîmprospătarea, ieșirea, ruta protejată `/api/auth/me`, comanda care creează contul de administrator, crearea unei baze de cunoștințe, adăugarea de membri în ea, încărcarea unui document PDF într-o bază (fișierul ajunge în stocare, iar un mesaj în coada `ingest`) și citirea stării unui document |
-| `worker` | prelucrarea documentelor în fundal | pornește; nu prelucrează încă nimic |
+| `worker` | prelucrarea documentelor în fundal | ia mesajele din coada `ingest` și le confirmă; nu prelucrează încă documentele |
 | `web` | interfața | nescrisă |
 | PostgreSQL + pgvector | datele, căutarea pe cuvinte și pe vectori | rulează; schema e creată prin migrări |
 | stocarea de fișiere | documentele urcate | rulează (Azurite local, Azure Blob Storage în Azure) |
-| RabbitMQ | coada prin care `api` dă de lucru workerilor | rulează; cozile nu sunt folosite încă |
+| RabbitMQ | coada prin care `api` dă de lucru workerilor | rulează; `api` pune un mesaj în `ingest` la fiecare document încărcat, iar `worker` îl ia de acolo |
 | modelul de limbaj | răspunsurile | neinstalat în cluster |
 | infrastructura Azure | cluster AKS, bază de date, stocare, secrete | descrisă în Terraform, necreată |
 

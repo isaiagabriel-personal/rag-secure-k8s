@@ -14,11 +14,20 @@ dependencies = [
 
 [tool.pytest.ini_options]
 # De unde încarcă pytest codul: din acest dosar, ca „from app import main"
-# din teste să găsească app/main.py.
-pythonpath = ["."]
+# din teste să găsească app/main.py, și din services/, ca app să poată importa
+# codul comun („from common.message_queue import RabbitQueue"). În imagine nu
+# e nevoie: app și common stau amândouă în /app.
+pythonpath = [".", ".."]
 
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+# Setări pentru ruff.
+[tool.ruff]
+# Unde se află codul proiectului, relativ la acest fișier. Ruff folosește
+# asta ca să deosebească importurile proprii (app, common) de bibliotecile
+# externe. „..": acolo se află common, codul folosit de mai multe servicii.
+src = [".", ".."]

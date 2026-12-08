@@ -59,6 +59,23 @@ spec:
             # „infra", folosit în locul cifrei.
             - name: infra
               containerPort: 9000
+          # Variabilele de mediu ale containerului.
+          env:
+            # Variabilele din care app/messages.py se conectează la RabbitMQ.
+            # Adresa e Service-ul „rabbitmq" din acest chart (rabbitmq.yaml),
+            # pe portul standard al protocolului AMQP.
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_USER
+              value: {{ .Values.rabbitmq.user | quote }}
+            # Parola nu e scrisă în chart: e citită din Secret la pornirea podului.
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.rabbitmq.passwordSecret.name }}
+                  key: {{ .Values.rabbitmq.passwordSecret.key }}
           # Liveness: „bucla de lucru mai înaintează?". Serviciul răspunde cu
           # 503 dacă bucla nu a mai terminat niciun pas de 30 de secunde. Dacă
           # proba eșuează de failureThreshold ori la rând, kubelet-ul repornește
