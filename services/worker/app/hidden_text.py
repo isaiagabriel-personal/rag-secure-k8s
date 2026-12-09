@@ -1,6 +1,7 @@
-"""Semnele după care o bucată de text dintr-un PDF e socotită ascunsă."""
+"""Semnele după care textul dintr-un PDF e socotit ascuns."""
 
 import math
+import unicodedata
 
 from pypdf import mult
 
@@ -8,6 +9,9 @@ from pypdf import mult
 # Un punct e 1/72 dintr-un inch; textul obișnuit are între 9 și 12 puncte,
 # iar literele ridicate ale notelor de sub tabele coboară până la 3,5.
 MIN_FONT_SIZE = 2
+# Cratima moale: arată unde se poate despărți un cuvânt la capăt de rând.
+# Nu are formă proprie, dar o pun programele de tehnoredactare.
+SOFT_HYPHEN = "\u00ad"
 
 
 def piece_reasons(text: str, cm: list, tm: list, font_size: float, box) -> list[str]:
@@ -35,3 +39,17 @@ def piece_reasons(text: str, cm: list, tm: list, font_size: float, box) -> list[
     if not (box.left <= x <= box.right and box.bottom <= y <= box.top):
         reasons.append("offpage")
     return reasons
+
+
+def has_invisible_characters(text: str) -> bool:
+    """Spune dacă textul are caractere fără formă desenată.
+
+    Sunt cele din categoria Unicode „Cf": spațiul fără lățime, schimbările
+    de direcție a scrisului, literele invizibile numite etichete. Cratima
+    moale nu se pune la socoteală.
+    """
+    # any: adevărat de la primul caracter care îndeplinește condiția.
+    return any(
+        unicodedata.category(character) == "Cf" and character != SOFT_HYPHEN
+        for character in text
+    )

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from pypdf import PdfReader
 
-from app.hidden_text import piece_reasons
+from app.hidden_text import has_invisible_characters, piece_reasons
 from common.normalize import normalize
 
 # Limba pe care o caută Tesseract: „ron" e modelul pentru română.
@@ -62,6 +62,8 @@ def extract(pdf_page) -> Page:
     # \x00 e caracterul nul. PostgreSQL refuză un text care îl conține, deci
     # e scos, ca un asemenea caracter rătăcit să nu oprească scrierea paginii.
     text = pdf_page.extract_text(visitor_text=visit).replace("\x00", "")
+    if has_invisible_characters(text):
+        reasons.add("zero_width")
     # sorted: aceeași pagină dă mereu motivele în aceeași ordine.
     return Page(text, sorted(reasons))
 
