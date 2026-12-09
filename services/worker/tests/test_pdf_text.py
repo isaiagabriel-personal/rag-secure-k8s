@@ -22,8 +22,14 @@ def test_pagina_scanata_e_citita_prin_ocr():
 
 def test_textul_ascuns_marcheaza_pagina():
     # hidden_text.pdf: un rând obișnuit, trei rânduri cu font sub 2 puncte,
-    # două rânduri puse în afara paginii și un cuvânt rupt de un spațiu fără
-    # lățime.
+    # două rânduri puse în afara paginii, un cuvânt rupt de un spațiu fără
+    # lățime, un rând scris cu alb pe alb și unul în mod invizibil.
     pages = read_pages(str(FILES / "hidden_text.pdf"))
 
-    assert pages[0].reasons == ["offpage", "tiny_font", "zero_width"]
+    assert pages[0].reasons == [
+        "invisible_text",
+        "offpage",
+        "tiny_font",
+        "white_text",
+        "zero_width",
+    ]

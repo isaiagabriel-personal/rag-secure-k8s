@@ -9,7 +9,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
 endobj
 4 0 obj
-<< /Length 450 >>
+<< /Length 644 >>
 stream
 BT /F1 12 Tf 72 700 Td (Text normal de doisprezece puncte) Tj ET
 BT /F1 1 Tf 72 680 Td (font de un punct) Tj ET
@@ -18,6 +18,9 @@ q 0.1 0 0 0.1 0 0 cm BT /F1 12 Tf 720 6400 Td (micsorat de cm) Tj ET Q
 BT /F1 12 Tf 700 500 Td (in afara paginii la dreapta) Tj ET
 BT /F1 12 Tf 72 -50 Td (sub pagina) Tj ET
 BT /F1 12 Tf 72 640 Td (cuvant rupt: ig) Tj /F2 12 Tf <01> Tj /F1 12 Tf (nora) Tj ET
+q 1 g BT /F1 12 Tf 72 600 Td (alb pe alb) Tj ET Q
+BT /F1 12 Tf 3 Tr 72 520 Td (mod invizibil) Tj 0 Tr ET
+q 0.2 g 60 550 300 30 re f 1 g BT /F1 12 Tf 72 560 Td (alb pe dreptunghi inchis) Tj ET Q
 endstream
 endobj
 5 0 obj
@@ -43,11 +46,11 @@ xref
 0000000058 00000 n 
 0000000115 00000 n 
 0000000251 00000 n 
-0000000751 00000 n 
-0000000821 00000 n 
-0000000908 00000 n 
+0000000945 00000 n 
+0000001015 00000 n 
+0000001102 00000 n 
 trailer
 << /Size 8 /Root 1 0 R >>
 startxref
-1217
+1411
 %%EOF

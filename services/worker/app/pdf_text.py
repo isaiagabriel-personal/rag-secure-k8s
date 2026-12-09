@@ -5,7 +5,12 @@ from dataclasses import dataclass
 
 from pypdf import PdfReader
 
-from app.hidden_text import has_invisible_characters, piece_reasons
+from app.hidden_text import (
+    UnseenTextFinder,
+    has_invisible_characters,
+    has_light_spot,
+    piece_reasons,
+)
 from common.normalize import normalize
 
 # Limba pe care o caută Tesseract: „ron" e modelul pentru română.
@@ -40,7 +45,7 @@ def read_pages(path: str, page_done=lambda: None) -> list[Page]:
     reader = PdfReader(path)
     pages = []
     for page_no, pdf_page in enumerate(reader.pages, start=1):
-        page = extract(pdf_page)
+        page = extract(path, page_no, pdf_page)
         # strip() taie spațiile și rândurile goale de la capete.
         if not page.text.strip():
             page.text = ocr_page(path, page_no)
@@ -50,8 +55,11 @@ def read_pages(path: str, page_done=lambda: None) -> list[Page]:
     return pages
 
 
-def extract(pdf_page) -> Page:
-    """Întoarce textul scris în pagină și semnele de text ascuns găsite în el."""
+def extract(path: str, page_no: int, pdf_page) -> Page:
+    """Întoarce textul scris în pagină și semnele de text ascuns găsite în el.
+
+    path și page_no spun de unde se desenează pagina, când e nevoie.
+    """
     # Mulțime: un motiv găsit pe mai multe bucăți de text e ținut o dată.
     reasons = set()
 
@@ -59,13 +67,45 @@ def extract(pdf_page) -> Page:
     def visit(piece, cm, tm, font_dict, font_size):
         reasons.update(piece_reasons(piece, cm, tm, font_size, pdf_page.cropbox))
 
+    unseen = UnseenTextFinder(pdf_page)
     # \x00 e caracterul nul. PostgreSQL refuză un text care îl conține, deci
     # e scos, ca un asemenea caracter rătăcit să nu oprească scrierea paginii.
-    text = pdf_page.extract_text(visitor_text=visit).replace("\x00", "")
+    text = pdf_page.extract_text(
+        visitor_text=visit, visitor_operand_before=unseen.visit
+    ).replace("\x00", "")
+    # Pagina e desenată doar dacă are text scris cu alb sau în mod invizibil.
+    # O pagină rotită e sărită: desenul ei e întors față de pozițiile din PDF.
+    if (unseen.white_spots or unseen.invisible_spots) and not pdf_page.rotation:
+        # *image desface cele trei valori: lățimea, înălțimea și punctele.
+        image = draw_page(path, page_no)
+        if has_light_spot(unseen.white_spots, pdf_page.cropbox, *image):
+            reasons.add("white_text")
+        if has_light_spot(unseen.invisible_spots, pdf_page.cropbox, *image):
+            reasons.add("invisible_text")
     if has_invisible_characters(text):
         reasons.add("zero_width")
     # sorted: aceeași pagină dă mereu motivele în aceeași ordine.
     return Page(text, sorted(reasons))
+
+
+def draw_page(path: str, page_no: int) -> tuple[int, int, bytes]:
+    """Desenează pagina în tonuri de gri: lățimea, înălțimea și punctele ei.
+
+    Punctele sunt câte un octet fiecare, de la 0 (negru) la 255 (alb), rând
+    cu rând.
+    """
+    # -r 72: un punct al imaginii pentru fiecare punct al paginii. -cropbox:
+    # se desenează dreptunghiul vizibil al paginii. Fără -png, imaginea vine
+    # în formatul PGM: trei rânduri de text (felul, mărimile, valoarea
+    # maximă), apoi punctele.
+    page = str(page_no)
+    image = run(
+        ["pdftoppm", "-f", page, "-l", page, "-r", "72", "-gray", "-cropbox", path]
+    )
+    # split cu 3 taie doar primele trei rânduri; restul rămâne întreg.
+    _, sizes, _, pixels = image.split(b"\n", 3)
+    width, height = sizes.split()
+    return int(width), int(height), pixels
 
 
 def ocr_page(path: str, page_no: int) -> str:
