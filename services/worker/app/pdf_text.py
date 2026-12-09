@@ -1,9 +1,11 @@
 """Citirea textului din paginile unui PDF: scris în pagină sau scanat."""
 
 import subprocess
+from dataclasses import dataclass
 
 from pypdf import PdfReader
 
+from app.hidden_text import piece_reasons
 from common.normalize import normalize
 
 # Limba pe care o caută Tesseract: „ron" e modelul pentru română.
@@ -15,29 +17,53 @@ OCR_DPI = "300"
 OCR_TIMEOUT = 60
 
 
-def read_pages(path: str, page_done=lambda: None) -> list[str]:
-    """Întoarce textul fiecărei pagini a PDF-ului de la calea dată, în ordine.
+# dataclass scrie singur crearea obiectului: Page("un text", ["tiny_font"]).
+@dataclass
+class Page:
+    """O pagină citită: textul ei și motivele pentru care e suspectă."""
+
+    text: str
+    # Gol la o pagină obișnuită. Valorile posibile sunt în app/hidden_text.py.
+    reasons: list[str]
+
+
+def read_pages(path: str, page_done=lambda: None) -> list[Page]:
+    """Întoarce paginile PDF-ului de la calea dată, în ordine.
 
     O pagină fără niciun caracter scris în ea, de exemplu una scanată, e
     citită prin OCR. Textul fiecărei pagini e adus la o singură formă de
-    scriere (common/normalize.py). page_done e o funcție chemată după fiecare pagină
-    terminată; dacă lipsește, nu se cheamă nimic.
+    scriere (common/normalize.py). page_done e o funcție chemată după fiecare
+    pagină terminată; dacă lipsește, nu se cheamă nimic.
     """
     # PdfReader deschide fișierul; fiecare pagină e citită abia când îi vine
     # rândul.
     reader = PdfReader(path)
     pages = []
-    for page_no, page in enumerate(reader.pages, start=1):
-        # \x00 e caracterul nul. PostgreSQL refuză un text care îl conține,
-        # deci e scos, ca un asemenea caracter rătăcit să nu oprească scrierea
-        # paginii.
-        text = page.extract_text().replace("\x00", "")
+    for page_no, pdf_page in enumerate(reader.pages, start=1):
+        page = extract(pdf_page)
         # strip() taie spațiile și rândurile goale de la capete.
-        if not text.strip():
-            text = ocr_page(path, page_no)
-        pages.append(normalize(text))
+        if not page.text.strip():
+            page.text = ocr_page(path, page_no)
+        page.text = normalize(page.text)
+        pages.append(page)
         page_done()
     return pages
+
+
+def extract(pdf_page) -> Page:
+    """Întoarce textul scris în pagină și semnele de text ascuns găsite în el."""
+    # Mulțime: un motiv găsit pe mai multe bucăți de text e ținut o dată.
+    reasons = set()
+
+    # pypdf cheamă funcția asta pentru fiecare bucată de text din pagină.
+    def visit(piece, cm, tm, font_dict, font_size):
+        reasons.update(piece_reasons(piece, cm, tm, font_size, pdf_page.cropbox))
+
+    # \x00 e caracterul nul. PostgreSQL refuză un text care îl conține, deci
+    # e scos, ca un asemenea caracter rătăcit să nu oprească scrierea paginii.
+    text = pdf_page.extract_text(visitor_text=visit).replace("\x00", "")
+    # sorted: aceeași pagină dă mereu motivele în aceeași ordine.
+    return Page(text, sorted(reasons))
 
 
 def ocr_page(path: str, page_no: int) -> str:

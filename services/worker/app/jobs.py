@@ -12,6 +12,7 @@ import uuid
 
 from sqlalchemy import text
 
+from app.pdf_text import Page
 from common.database import get_engine
 
 # De câte ori se încearcă prelucrarea unei versiuni înainte să fie socotită
@@ -96,10 +97,10 @@ def fail_job(version_id: uuid.UUID, error: str) -> None:
         mark_failed(connection, version_id, error)
 
 
-def finish_job(version_id: uuid.UUID, pages: list[str]) -> None:
+def finish_job(version_id: uuid.UUID, pages: list[Page]) -> None:
     """Scrie paginile versiunii și încheie prelucrarea cu succes.
 
-    pages e textul fiecărei pagini, în ordine. Cele patru scrieri sunt într-o
+    pages sunt paginile citite, în ordine. Cele patru scrieri sunt într-o
     singură tranzacție: ori se fac toate, ori niciuna.
     """
     with get_engine().begin() as connection:
@@ -112,23 +113,39 @@ def finish_job(version_id: uuid.UUID, pages: list[str]) -> None:
         # Tabela pages cere și kb_id; baza îl ia din rândul versiunii, în
         # aceeași comandă. Primind o listă, execute rulează comanda o dată
         # pentru fiecare pagină. enumerate numără paginile începând de la 1.
+        # O pagină e suspectă dacă are cel puțin un motiv; bool dă False
+        # pentru lista goală. CAST spune bazei că lista e una de texte.
         connection.execute(
             text(
-                "INSERT INTO pages (version_id, kb_id, page_no, text) "
-                "SELECT id, kb_id, :page_no, :text "
+                "INSERT INTO pages (version_id, kb_id, page_no, text, "
+                "suspicious, suspicious_reasons) "
+                "SELECT id, kb_id, :page_no, :text, "
+                ":suspicious, CAST(:reasons AS text[]) "
                 "FROM document_versions WHERE id = :version_id"
             ),
             [
-                {"version_id": version_id, "page_no": page_no, "text": page_text}
-                for page_no, page_text in enumerate(pages, start=1)
+                {
+                    "version_id": version_id,
+                    "page_no": page_no,
+                    "text": page.text,
+                    "suspicious": bool(page.reasons),
+                    "reasons": page.reasons,
+                }
+                for page_no, page in enumerate(pages, start=1)
             ],
         )
+        # sum adună câte un 1 pentru fiecare pagină cu cel puțin un motiv.
         connection.execute(
             text(
                 "UPDATE document_versions SET status = 'ocr_done', "
-                "pages_count = :count WHERE id = :id"
+                "pages_count = :count, suspicious_pages = :suspicious "
+                "WHERE id = :id"
             ),
-            {"id": version_id, "count": len(pages)},
+            {
+                "id": version_id,
+                "count": len(pages),
+                "suspicious": sum(1 for page in pages if page.reasons),
+            },
         )
         connection.execute(
             text(

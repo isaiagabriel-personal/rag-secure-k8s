@@ -12,6 +12,7 @@ scripts/test-worker.sh
 from sqlalchemy import text
 
 from app.jobs import MAX_ATTEMPTS, TOO_MANY_ATTEMPTS, finish_job, start_job
+from app.pdf_text import Page
 from tests.helpers import admin_engine, new_version, read_pages_text, read_state
 
 
@@ -65,9 +66,11 @@ def test_un_job_incheiat_nu_e_atins():
 def test_paginile_unei_prelucrari_reluate_le_inlocuiesc_pe_cele_vechi():
     version_id = new_version()
     # Prima scriere, ca la o încercare ale cărei pagini au rămas în bază.
-    finish_job(version_id, ["veche 1", "veche 2", "veche 3"])
+    # Al doilea argument al lui Page e lista motivelor, aici goală.
+    old_pages = [Page("veche 1", []), Page("veche 2", []), Page("veche 3", [])]
+    finish_job(version_id, old_pages)
 
-    finish_job(version_id, ["nouă 1", "nouă 2"])
+    finish_job(version_id, [Page("nouă 1", []), Page("nouă 2", [])])
 
     assert read_pages_text(version_id) == ["nouă 1", "nouă 2"]
     assert read_state(version_id).pages_count == 2
