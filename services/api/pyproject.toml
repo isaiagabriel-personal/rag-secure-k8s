@@ -17,7 +17,7 @@ dependencies = [
     # în Azure Blob Storage.
     "azure-storage-blob>=12.31.1",
     # Framework-ul web: definește rutele și validează datele.
-    "fastapi>=0.165.0",
+    "fastapi>=0.165.2",
     # Clientul RabbitMQ: pune mesaje în coadă.
     "pika>=1.5.1",
     # Publică metricile HTTP pe /metrics pentru Prometheus.
