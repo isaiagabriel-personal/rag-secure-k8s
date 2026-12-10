@@ -34,7 +34,7 @@ dependencies = [
     "python-multipart>=0.0.34",
     # Stratul de lucru cu baza de date: ține conexiunile și tranzacțiile.
     # Alembic e construit peste el.
-    "sqlalchemy>=2.1.9",
+    "sqlalchemy>=2.1.10",
     # Serverul care ascultă pe port și rulează aplicația FastAPI.
     # Fără extra [standard]: pachetele opționale (reload, websockets, uvloop)
     # nu sunt folosite, iar fără ele imaginea are mai puține dependențe.
