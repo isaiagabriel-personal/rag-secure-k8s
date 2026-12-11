@@ -76,6 +76,10 @@ class RabbitQueue:
             return None
         return Message(json.loads(body), method.delivery_tag)
 
+    def keep_alive(self, seconds: float) -> None:
+        """Ascultă conexiunea câteva secunde și răspunde semnalelor de viață."""
+        self.connection.process_data_events(time_limit=seconds)
+
     def ack(self, message: Message) -> None:
         """Confirmă că mesajul a fost prelucrat; RabbitMQ îl șterge din coadă."""
         self.channel.basic_ack(delivery_tag=message.delivery_tag)

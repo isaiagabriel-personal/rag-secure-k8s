@@ -28,6 +28,8 @@ import uuid
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+import pytest
+
 from app import main
 from common.memory_queue import MemoryQueue
 from tests.helpers import new_version, publish_version, read_pages_text, read_state
@@ -134,3 +136,36 @@ def test_mesajul_pentru_o_versiune_stearsa_e_scos_din_coada():
 
     assert queue.waiting["ingest"] == []
     assert queue.unconfirmed == {}
+
+
+def test_in_timpul_prelucrarii_conexiunea_e_tinuta_in_viata(monkeypatch):
+    queue = MemoryQueue()
+    queue.publish("ingest", {"version_id": "nefolosit"})
+    # O prelucrare care durează: doarme o zecime de secundă.
+    monkeypatch.setattr(main, "process", lambda content: time.sleep(0.1))
+    # Înlocuiește keep_alive cu o funcție care notează fiecare chemare.
+    calls = []
+    monkeypatch.setattr(queue, "keep_alive", lambda seconds: calls.append(seconds))
+
+    main.work_once(queue)
+
+    # keep_alive a fost chemat cât a durat prelucrarea, iar mesajul e confirmat.
+    assert calls
+    assert queue.unconfirmed == {}
+
+
+def test_o_eroare_in_prelucrare_lasa_mesajul_neconfirmat(monkeypatch):
+    queue = MemoryQueue()
+    queue.publish("ingest", {"version_id": "nefolosit"})
+
+    def process_with_error(content):
+        raise ConnectionError("embed nu răspunde")
+
+    monkeypatch.setattr(main, "process", process_with_error)
+
+    # Eroarea de pe firul prelucrării ajunge la cel care a chemat work_once.
+    with pytest.raises(ConnectionError):
+        main.work_once(queue)
+
+    # Mesajul a rămas livrat, dar neconfirmat: RabbitMQ l-ar livra din nou.
+    assert len(queue.unconfirmed) == 1

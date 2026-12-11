@@ -5,6 +5,7 @@ da codului în locul cozii reale.
 """
 
 import json
+import time
 
 from common.message_queue import Message
 
@@ -39,6 +40,11 @@ class MemoryQueue:
         message = Message(json.loads(text), self.last_delivery_tag)
         self.unconfirmed[message.delivery_tag] = message
         return message
+
+    def keep_alive(self, seconds: float) -> None:
+        """Nu are conexiune de ținut în viață; așteaptă puțin, ca bucla care o
+        cheamă să nu țină procesorul ocupat."""
+        time.sleep(0.01)
 
     def ack(self, message: Message) -> None:
         """Confirmă că mesajul a fost prelucrat."""

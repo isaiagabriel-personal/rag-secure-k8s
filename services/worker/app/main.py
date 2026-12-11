@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
@@ -115,9 +116,17 @@ def work_once(queue):
     message = queue.receive("ingest")
     if message is None:
         return
-    process(message.content)
-    # Confirmarea vine după prelucrare: dacă process se oprește cu o eroare,
-    # linia aceasta nu mai e atinsă, iar RabbitMQ livrează mesajul din nou.
+    # Prelucrarea poate dura minute și rulează pe un fir separat. Firul acesta
+    # rămâne la conexiunea cu RabbitMQ și răspunde semnalelor ei de viață;
+    # fără răspuns 60 de secunde, RabbitMQ închide conexiunea și dă mesajul
+    # altui worker.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(process, message.content)
+        while not future.done():
+            queue.keep_alive(seconds=1)
+    # result aruncă aici eroarea prelucrării, dacă a avut una. Atunci
+    # confirmarea nu mai e atinsă, iar RabbitMQ livrează mesajul din nou.
+    future.result()
     queue.ack(message)
 
 
