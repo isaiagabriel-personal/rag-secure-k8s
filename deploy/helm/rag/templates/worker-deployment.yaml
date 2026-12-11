@@ -2,14 +2,14 @@
 #
 # Ce e: un obiect Kubernetes care spune „vreau să existe mereu N poduri
 # făcute după șablonul de mai jos". Dacă un pod dispare (nod oprit, proces
-# mort, șters de mână), Kubernetes creează altul în locul lui.
+# mort, șters de mână), Kubernetes creează altul în locul lui. N nu e scris
+# aici: îl stabilește KEDA după lungimea cozii (worker-scaledobject.yaml).
 #
 # De ce nu un Pod simplu: un Pod creat direct, odată șters, nu e refăcut
 # de nimeni; un Deployment îl recreează automat.
 #
 # Serviciul nu primește cereri de la utilizatori sau de la alte servicii,
-# deci podul nu are probă readiness și nici așteptare la oprire: amândouă
-# există pentru trafic. Fără probă readiness, podul e socotit gata de îndată
+# deci podul nu are probă readiness: ea există pentru trafic. Fără probă readiness, podul e socotit gata de îndată
 # ce procesul din container a pornit. Portul lui servește doar proba
 # liveness și metricile.
 #
@@ -27,8 +27,6 @@ metadata:
   namespace: {{ .Release.Namespace }}
 # Specificația Deployment-ului: câte poduri, cum le recunoaște, după ce șablon le face.
 spec:
-  # Câte poduri identice trebuie să existe în orice moment (worker.replicas din valori).
-  replicas: {{ .Values.worker.replicas }}
   # Cum își recunoaște Deployment-ul podurile: după etichetă, nu după nume.
   selector:
     matchLabels:
@@ -46,6 +44,11 @@ spec:
       # autentificarea la API server-ul Kubernetes; aplicația nu îl apelează,
       # deci prezența lui ar fi doar un risc dacă procesul e compromis.
       automountServiceAccountToken: false
+      # Câte secunde are podul, după semnalul de oprire (SIGTERM), să-și
+      # termine documentul început, înainte să fie oprit forțat. La scăderea
+      # numărului de poduri, Kubernetes poate opri unul ocupat; 20 de minute
+      # trec de timpul unui document de 300 de pagini (MAX_PAGES).
+      terminationGracePeriodSeconds: 1200
       containers:
         # Numele containerului în interiorul podului.
         - name: worker
@@ -110,6 +113,17 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.rabbitmq.passwordSecret.name }}
                   key: {{ .Values.rabbitmq.passwordSecret.key }}
+          # Startup: cât timp proba nu a reușit o dată, liveness nu rulează.
+          # Workerii pornesc des (KEDA îi crește de la 0), iar pe o mașină
+          # încărcată pornirea poate dura mai mult de câteva secunde.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: infra
+            # Verificare la 5 secunde, cel mult 24 de eșecuri: 2 minute de pornire.
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 24
           # Liveness: „bucla de lucru mai înaintează?". Serviciul răspunde cu
           # 503 dacă bucla nu a mai terminat niciun pas (un mesaj sau o pagină de
           # document) de 150 de secunde, pragul din app/main.py. Dacă
@@ -120,9 +134,6 @@ spec:
             httpGet:
               path: /healthz
               port: infra
-            # Câte secunde așteaptă kubelet-ul de la pornirea containerului până
-            # la prima verificare, ca procesul să apuce să deschidă portul.
-            initialDelaySeconds: 10
             # La câte secunde se repetă verificarea.
             periodSeconds: 10
             # Câte secunde se așteaptă răspunsul înainte să fie socotit eșec.

@@ -1,0 +1,49 @@
+# Scalarea serviciului worker după lungimea cozii „ingest", cu KEDA.
+#
+# KEDA (Kubernetes Event-driven Autoscaling) e instalat o singură dată în
+# cluster, în namespace-ul „keda" (scripts/local-up.sh). Fișa de mai jos îi
+# spune: Deployment-ul worker are câte un pod pentru fiecare mesaj din coadă,
+# între 0 și worker.maxReplicas.
+#
+# Cum lucrează: la fiecare 30 de secunde, KEDA întreabă RabbitMQ câte mesaje
+# are coada și împarte numărul la ținta de mai jos, rotunjit în sus. De la 1
+# pod în sus, numărul îl aplică scalatorul obișnuit din Kubernetes (HPA),
+# primit de la KEDA; la 0 coboară KEDA însuși, după 5 minute de coadă goală.
+#
+# Un mesaj e un document întreg, prelucrat în minute. Mesajele luate de un
+# worker și neconfirmate încă sunt numărate și ele: altfel coada ar părea
+# goală cât un document e în lucru, iar podul ar fi oprit la jumătate.
+
+# Grupul și versiunea tipului ScaledObject, adus în cluster de KEDA.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Deployment-ul scalat (worker-deployment.yaml).
+  scaleTargetRef:
+    name: worker
+  # Cel mai mic număr de poduri: fără documente de prelucrat, niciun worker.
+  minReplicaCount: 0
+  maxReplicaCount: {{ .Values.worker.maxReplicas }}
+  # La câte secunde e întrebată coada (valoarea implicită, scrisă aici ca să
+  # se vadă).
+  pollingInterval: 30
+  # Câte secunde stă coada goală înainte ca ultimul pod să fie oprit.
+  cooldownPeriod: 300
+  triggers:
+    - type: rabbitmq
+      metadata:
+        # Pagina de administrare a RabbitMQ (portul 15672). Doar prin ea sunt
+        # numărate și mesajele neconfirmate; prin AMQP, doar cele care așteaptă.
+        protocol: http
+        host: http://rabbitmq.{{ .Release.Namespace }}.svc:15672/
+        # Utilizatorul și parola sunt citite din variabilele containerului
+        # worker, deja legate de Secretul „rabbitmq"; parola nu e scrisă aici.
+        usernameFromEnv: RABBITMQ_USER
+        passwordFromEnv: RABBITMQ_PASSWORD
+        queueName: ingest
+        # Numărul de poduri = mesaje din coadă ÷ value, rotunjit în sus.
+        mode: QueueLength
+        value: "1"

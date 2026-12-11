@@ -118,15 +118,16 @@ spec:
               port: http
             periodSeconds: 5
           # Proba de pornire: trece când /health răspunde, adică modelul e
-          # încărcat. La prima pornire, descărcarea modelului poate dura câteva
-          # minute: 120 de încercări la 10 secunde, cel mult 20 de minute.
+          # încărcat. La prima pornire se descarcă modelul (~2,3 GB); la o
+          # rețea lentă durează peste 20 de minute: 360 de încercări la 10
+          # secunde, cel mult 60 de minute.
           # Până trece această probă, celelalte două nu rulează.
           startupProbe:
             httpGet:
               path: /health
               port: http
             periodSeconds: 10
-            failureThreshold: 120
+            failureThreshold: 360
           # Proba de viață: dacă /info nu răspunde un minut întreg (6
           # încercări la rând, fiecare așteptată 5 secunde), containerul e
           # repornit.

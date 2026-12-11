@@ -40,9 +40,10 @@ api:
 
 # Setările serviciului worker.
 worker:
-  # Câte poduri identice rulează. Unul singur: serviciul nu primește cereri,
-  # deci nu are nevoie de o a doua copie care să răspundă în locul primei.
-  replicas: 1
+  # Cel mai mare număr de poduri pornite de KEDA, câte unul pe document
+  # (worker-scaledobject.yaml). Plafonul ține prelucrarea în rafală pe
+  # nodurile existente.
+  maxReplicas: 5
   image:
     # Numele imaginii, fără tag: adresa registry-ului (ghcr.io), contul
     # și numele imaginii.

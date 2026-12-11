@@ -26,6 +26,8 @@ GATEWAY_API_VERSION=v1.7.0
 TRAEFIK_CHART_VERSION=43.0.0
 # Chart-ul kube-prometheus-stack: Prometheus, Grafana și ajutoarele lor.
 MONITORING_CHART_VERSION=94.2.0
+# Chart-ul KEDA, care scalează workerul după lungimea cozii.
+KEDA_CHART_VERSION=2.21.1
 
 # Tag-ul imaginilor aplicației: SHA-ul unui commit pentru care pipeline-ul
 # le-a publicat în ghcr.io. Toate serviciile primesc același tag. Implicit,
@@ -88,7 +90,15 @@ helm --kube-context "$CONTEXT" upgrade --install monitoring kube-prometheus-stac
   -f "$REPO/deploy/platform/monitoring-values.yaml" \
   --wait --timeout 10m
 
-# --- 6. Parolele bazei de date ---
+# --- 6. KEDA: scalarea workerului după lungimea cozii ---
+# Se instalează înaintea aplicației: chart-ul aduce tipul ScaledObject, pe
+# care chart-ul aplicației îl folosește (worker-scaledobject.yaml).
+helm --kube-context "$CONTEXT" upgrade --install keda keda \
+  --repo https://kedacore.github.io/charts --version "$KEDA_CHART_VERSION" \
+  --namespace keda --create-namespace \
+  --wait --timeout 5m
+
+# --- 7. Parolele bazei de date ---
 # Namespace-ul aplicației trebuie să existe înaintea Secretului. Comanda îl
 # descrie fără să-l creeze (--dry-run=client -o yaml), iar apply îl creează
 # doar dacă lipsește; create singur ar da eroare la a doua rulare.
@@ -119,7 +129,7 @@ if ! kubectl --context "$CONTEXT" -n rag get secret postgres-app-worker >/dev/nu
     --from-literal=password="$(openssl rand -hex 24)"
 fi
 
-# --- 7. Baza de date ---
+# --- 8. Baza de date ---
 # PostgreSQL rulează în cluster doar local, deci e descris separat de chart-ul
 # aplicației. apply creează obiectele sau le aduce la forma din fișier.
 kubectl --context "$CONTEXT" apply -f "$REPO/deploy/local/postgres.yaml"
@@ -127,7 +137,7 @@ kubectl --context "$CONTEXT" apply -f "$REPO/deploy/local/postgres.yaml"
 # PostgreSQL acceptă conexiuni.
 kubectl --context "$CONTEXT" -n rag rollout status statefulset/postgres --timeout=3m
 
-# --- 8. Stocarea de fișiere ---
+# --- 9. Stocarea de fișiere ---
 # Secretul „azurite" ține datele contului de stocare local, generate o singură
 # dată; un Secret existent e păstrat. Are două chei:
 #   accounts           „nume:cheie", forma în care Azurite își primește contul
@@ -147,7 +157,7 @@ fi
 kubectl --context "$CONTEXT" apply -f "$REPO/deploy/local/azurite.yaml"
 kubectl --context "$CONTEXT" -n rag rollout status statefulset/azurite --timeout=3m
 
-# --- 9. Parola cozii de mesaje ---
+# --- 10. Parola cozii de mesaje ---
 # RabbitMQ e pornit de chart-ul aplicației, dar parola lui trebuie să existe
 # înaintea instalării chart-ului. Secretul „rabbitmq" o ține sub cheia
 # „password"; e creat o singură dată, iar unul existent e păstrat.
@@ -156,7 +166,7 @@ if ! kubectl --context "$CONTEXT" -n rag get secret rabbitmq >/dev/null 2>&1; th
     --from-literal=password="$(openssl rand -hex 24)"
 fi
 
-# --- 10. Cheia de semnare a tokenurilor ---
+# --- 11. Cheia de semnare a tokenurilor ---
 # Secretul „jwt" ține, sub cheia „signing-key", cheia cu care api semnează și
 # verifică tokenurile de acces. E creat o singură dată; unul existent e
 # păstrat, altfel tokenurile deja date ar deveni invalide.
@@ -165,7 +175,7 @@ if ! kubectl --context "$CONTEXT" -n rag get secret jwt >/dev/null 2>&1; then
     --from-literal=signing-key="$(openssl rand -hex 32)"
 fi
 
-# --- 11. Aplicația ---
+# --- 12. Aplicația ---
 # Chart-ul aplicației rulează întâi migrările bazei de date, apoi pornește
 # RabbitMQ, api și worker. Dacă migrările eșuează, instalarea se oprește.
 # --wait așteaptă până când toate podurile trec probele de pregătire.
