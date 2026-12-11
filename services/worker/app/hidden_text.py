@@ -28,6 +28,20 @@ NO_INK = 0.01
 LIGHT = 200
 
 
+def real_font_size(cm: list, tm: list, font_size: float) -> float:
+    """Întoarce mărimea, în puncte, la care ajunge scrisul pe pagină.
+
+    font_size e mărimea cerută a fontului; cele două matrice (cm, cea
+    curentă, și tm, a textului) o pot mări sau micșora.
+    """
+    # mult combină cele două matrice în una singură: [a, b, c, d, e, f].
+    matrix = mult(tm, cm)
+    # c și d spun cu cât e întinsă înălțimea literelor. hypot le adună ca
+    # laturile unui triunghi dreptunghic, ca rezultatul să fie corect și
+    # pentru textul rotit, la care d poate fi 0.
+    return abs(font_size) * math.hypot(matrix[2], matrix[3])
+
+
 def piece_reasons(text: str, cm: list, tm: list, font_size: float, box) -> list[str]:
     """Întoarce motivele pentru care bucata de text e suspectă; gol dacă nu e.
 
@@ -39,16 +53,12 @@ def piece_reasons(text: str, cm: list, tm: list, font_size: float, box) -> list[
     if not text.strip():
         return []
     reasons = []
-    # mult combină cele două matrice în una singură: [a, b, c, d, e, f].
-    matrix = mult(tm, cm)
-    # c și d spun cu cât e întinsă înălțimea literelor. hypot le adună ca
-    # laturile unui triunghi dreptunghic, ca rezultatul să fie corect și
-    # pentru textul rotit, la care d poate fi 0.
-    scale = math.hypot(matrix[2], matrix[3])
-    if abs(font_size) * scale < MIN_FONT_SIZE:
+    if real_font_size(cm, tm, font_size) < MIN_FONT_SIZE:
         reasons.append("tiny_font")
+    # mult combină cele două matrice în una singură: [a, b, c, d, e, f].
     # e și f: punctul din care începe bucata, colțul stânga-jos al primei
     # litere. Lățimea bucății nu e cunoscută, deci se verifică doar începutul.
+    matrix = mult(tm, cm)
     x, y = matrix[4], matrix[5]
     if not (box.left <= x <= box.right and box.bottom <= y <= box.top):
         reasons.append("offpage")

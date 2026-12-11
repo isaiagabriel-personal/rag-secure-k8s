@@ -33,3 +33,14 @@ def test_textul_ascuns_marcheaza_pagina():
         "white_text",
         "zero_width",
     ]
+
+
+def test_titlurile_sunt_randurile_scrise_mai_mare():
+    # titles.pdf: un antet și o notă scrise mai mic decât textul, un titlu pe
+    # două rânduri, trei rânduri de text, un al doilea titlu și încă un rând.
+    pages = read_pages(str(FILES / "titles.pdf"))
+
+    assert pages[0].titles == [
+        "1. Un titlu care se intinde pe doua randuri",
+        "1.1 Al doilea titlu",
+    ]

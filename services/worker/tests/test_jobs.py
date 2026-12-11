@@ -66,11 +66,16 @@ def test_un_job_incheiat_nu_e_atins():
 def test_paginile_unei_prelucrari_reluate_le_inlocuiesc_pe_cele_vechi():
     version_id = new_version()
     # Prima scriere, ca la o încercare ale cărei pagini au rămas în bază.
-    # Al doilea argument al lui Page e lista motivelor, aici goală.
-    old_pages = [Page("veche 1", []), Page("veche 2", []), Page("veche 3", [])]
+    # Al doilea și al treilea argument al lui Page sunt lista motivelor și
+    # lista titlurilor, aici goale.
+    old_pages = [
+        Page("veche 1", [], []),
+        Page("veche 2", [], []),
+        Page("veche 3", [], []),
+    ]
     finish_job(version_id, old_pages)
 
-    finish_job(version_id, [Page("nouă 1", []), Page("nouă 2", [])])
+    finish_job(version_id, [Page("nouă 1", [], []), Page("nouă 2", [], [])])
 
     assert read_pages_text(version_id) == ["nouă 1", "nouă 2"]
     assert read_state(version_id).pages_count == 2

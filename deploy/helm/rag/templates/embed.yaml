@@ -1,0 +1,169 @@
+# embed: serviciul care transformă texte în vectori cu modelul bge-m3.
+#
+# Un vector e o listă de 1024 de numere care descrie sensul unui text; texte
+# cu sens apropiat au vectori apropiați. worker-index cere vectorii
+# fragmentelor, iar api vectorul întrebării. Modelul e ținut o singură dată,
+# aici, nu în fiecare pod care are nevoie de el.
+#
+# Programul e Text Embeddings Inference (TEI), un server făcut de Hugging Face
+# doar pentru asta: primește texte pe ruta POST /embed și întoarce vectorii.
+#
+# Conține trei obiecte, despărțite prin „---":
+#   PersistentVolumeClaim  discul pe care stă modelul între reporniri
+#   Service                adresa stabilă a serviciului: embed:80
+#   Deployment             podul cu TEI
+
+# --- Discul modelului ---
+# TEI descarcă modelul de pe Hugging Face la prima pornire și îl păstrează
+# aici; la pornirile următoare îl citește de pe disc.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: embed-model
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Volumul poate fi montat pentru scriere de un singur nod.
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      # Spațiul cerut, de la clasa de stocare implicită a clusterului.
+      storage: {{ .Values.embed.storage }}
+---
+# --- Adresa serviciului în cluster ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: embed
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Trimite traficul către podurile cu această etichetă.
+  selector:
+    app: embed
+  ports:
+    # Celelalte servicii cer http://embed (portul 80), iar cererea ajunge la
+    # portul pe care ascultă TEI în container.
+    - name: http
+      port: 80
+      targetPort: http
+---
+# --- Podul cu TEI ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: embed
+  namespace: {{ .Release.Namespace }}
+spec:
+  # O singură copie: modelul ocupă câțiva GB de memorie.
+  replicas: 1
+  # La o actualizare, podul vechi e oprit înainte să pornească cel nou. Discul
+  # modelului poate fi montat de un singur nod, deci două poduri pe noduri
+  # diferite nu l-ar putea folosi în același timp. Cât pornește podul nou,
+  # serviciul nu răspunde.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: embed
+  template:
+    metadata:
+      labels:
+        app: embed
+    spec:
+      # Podul nu vorbește cu API-ul Kubernetes, deci nu primește token.
+      automountServiceAccountToken: false
+      securityContext:
+        # Volumele sunt montate cu grupul 1000, ca procesul să poată scrie în ele.
+        fsGroup: 1000
+      containers:
+        - name: embed
+          # Imaginea TEI pentru procesor (fără placă grafică), fixată pe digest.
+          image: {{ .Values.embed.image }}
+          args:
+            # Modelul, cu numele lui de pe Hugging Face.
+            - --model-id
+            - BAAI/bge-m3
+            # Versiunea exactă a modelului (commit-ul din depozitul lui).
+            # Vectorii fragmentelor și ai întrebărilor trebuie să vină din
+            # același model; o versiune nouă publicată pe Hugging Face nu e
+            # luată fără o schimbare aici, urmată de reindexare.
+            - --revision
+            - {{ .Values.embed.modelRevision | quote }}
+            # Câți tokeni (bucăți de cuvânt) calculează TEI într-un singur
+            # lot. Un lot mai mare cere mai multă memorie.
+            - --max-batch-tokens
+            - {{ .Values.embed.maxBatchTokens | quote }}
+          env:
+            # Portul pe care ascultă TEI. Imaginea folosește implicit 80, pe
+            # care un proces care nu e root nu are voie să-l deschidă.
+            - name: PORT
+              value: "8080"
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            # Dosarul în care TEI caută și descarcă modelul (HUGGINGFACE_HUB_CACHE
+            # din imagine).
+            - name: model
+              mountPath: /data
+            # Dosar pentru fișiere temporare. E montat separat pentru că restul
+            # sistemului de fișiere e doar pentru citire.
+            - name: tmp
+              mountPath: /tmp
+          # Proba de pregătire: podul primește cereri abia după ce modelul e
+          # încărcat și ruta /health răspunde.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+          # Proba de pornire: la prima pornire, descărcarea modelului poate dura
+          # câteva minute. Până trece această probă, proba de viață nu rulează.
+          # 120 de încercări la 10 secunde: cel mult 20 de minute.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 120
+          # Proba de viață: dacă /health nu mai răspunde de mai multe ori la
+          # rând, containerul e repornit.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          # Restricțiile de securitate ale containerului.
+          securityContext:
+            # Refuză pornirea dacă procesul ar rula ca root (UID 0). Imaginea
+            # pornește implicit ca root; aici primește un utilizator obișnuit.
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            # Sistemul de fișiere al containerului e doar pentru citire; se
+            # poate scrie numai în volumele montate mai sus.
+            readOnlyRootFilesystem: true
+            # Procesul nu poate obține mai multe drepturi decât are la pornire.
+            allowPrivilegeEscalation: false
+            # Scoate toate capabilitățile Linux (bucăți din puterile lui root).
+            capabilities:
+              drop: ["ALL"]
+            # Filtrul standard de apeluri de sistem.
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            # Garantat: podul e pus doar pe un nod care are atât liber.
+            requests:
+              cpu: {{ .Values.embed.cpuRequest }}
+              memory: {{ .Values.embed.memoryRequest }}
+            # Plafonul de memorie; peste el containerul e oprit și repornit.
+            # Fără plafon de procesor: ia cât e liber pe nod.
+            limits:
+              memory: {{ .Values.embed.memoryLimit }}
+      volumes:
+        # Discul modelului, cerut mai sus.
+        - name: model
+          persistentVolumeClaim:
+            claimName: embed-model
+        # Dosar gol, creat odată cu podul și șters odată cu el.
+        - name: tmp
+          emptyDir: {}

@@ -1,0 +1,37 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 552 >>
+stream
+BT /F1 8 Tf 72 800 Td (Antet de pagina) Tj ET
+BT /F1 16 Tf 72 740 Td (1. Un titlu care se intinde pe) Tj 0 -19 Td (doua randuri) Tj ET
+BT /F1 11 Tf 72 690 Td (Primul rand de text normal al paginii de proba.) Tj 0 -14 Td (Al doilea rand de text normal al paginii de proba.) Tj 0 -14 Td (Al treilea rand de text normal al paginii de proba.) Tj ET
+BT /F1 14 Tf 72 620 Td (1.1 Al doilea titlu) Tj ET
+BT /F1 11 Tf 72 595 Td (Inca un rand de text normal, sub al doilea titlu.) Tj ET
+BT /F1 8 Tf 72 560 Td (Nota de subsol, scrisa mai mic decat textul.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000843 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+913
+%%EOF

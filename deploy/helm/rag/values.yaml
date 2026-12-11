@@ -122,6 +122,26 @@ rabbitmq:
   # din cele vechi. Trebuie să fie sub plafonul de memorie al podului (512Mi).
   memoryHighWatermark: 300MiB
 
+# Serviciul embed: Text Embeddings Inference cu modelul bge-m3.
+embed:
+  # Imaginea pentru procesoare ARM (Mac-ul cu clusterul local), cu versiunea și
+  # digest-ul ei. TEI publică imagini separate pentru ARM și pentru x86; în
+  # Azure se folosește cea pentru x86 (cpu-1.10).
+  image: ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-1.10@sha256:87deff984691099dd5339bfb9dea0da0cd70536915fd4b7369cc6fdf01163f81
+  # Versiunea exactă a modelului bge-m3: commit-ul din depozitul lui de pe
+  # Hugging Face.
+  modelRevision: 5617a9f61b028005a4858fdac845db406aefb181
+  # Câți tokeni intră într-un lot. Măsurat pe Mac: cu 16384, TEI a rămas fără
+  # memorie la pornire; cu 2048 a ocupat 2,3 GB.
+  maxBatchTokens: 2048
+  # Mărimea discului pentru model (varianta ONNX are 2,27 GB).
+  storage: 5Gi
+  # Procesor garantat: un nucleu. Fără plafon, ca să folosească tot ce e liber.
+  cpuRequest: "1"
+  # Memorie garantată și plafonul ei, pornind de la cei 2,3 GB măsurați.
+  memoryRequest: 3Gi
+  memoryLimit: 4Gi
+
 # Punctul de intrare în cluster la care se leagă rutele aplicației: obiectul
 # Gateway creat la instalarea proxy-ului invers (Traefik).
 gateway:

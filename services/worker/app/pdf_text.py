@@ -11,6 +11,7 @@ from app.hidden_text import (
     has_light_spot,
     piece_reasons,
 )
+from app.titles import TitleFinder, normal_size
 from common.normalize import normalize
 
 # Limba pe care o caută Tesseract: „ron" e modelul pentru română.
@@ -25,11 +26,13 @@ OCR_TIMEOUT = 60
 # dataclass scrie singur crearea obiectului: Page("un text", ["tiny_font"]).
 @dataclass
 class Page:
-    """O pagină citită: textul ei și motivele pentru care e suspectă."""
+    """O pagină citită: textul, semnele de text ascuns și titlurile ei."""
 
     text: str
     # Gol la o pagină obișnuită. Valorile posibile sunt în app/hidden_text.py.
     reasons: list[str]
+    # Titlurile din pagină, în ordine. Gol la o pagină scanată sau fără titluri.
+    titles: list[str]
 
 
 def read_pages(path: str, page_done=lambda: None) -> list[Page]:
@@ -37,28 +40,42 @@ def read_pages(path: str, page_done=lambda: None) -> list[Page]:
 
     O pagină fără niciun caracter scris în ea, de exemplu una scanată, e
     citită prin OCR. Textul fiecărei pagini e adus la o singură formă de
-    scriere (common/normalize.py). page_done e o funcție chemată după fiecare
-    pagină terminată; dacă lipsește, nu se cheamă nimic.
+    scriere (common/normalize.py). Titlurile se aleg la sfârșit, când se
+    știe mărimea scrisului normal al documentului (app/titles.py). page_done
+    e o funcție chemată după fiecare pagină terminată; dacă lipsește, nu se
+    cheamă nimic.
     """
     # PdfReader deschide fișierul; fiecare pagină e citită abia când îi vine
     # rândul.
     reader = PdfReader(path)
     pages = []
+    # Câte un căutător de titluri pentru fiecare pagină, în aceeași ordine.
+    finders = []
     for page_no, pdf_page in enumerate(reader.pages, start=1):
-        page = extract(path, page_no, pdf_page)
+        finder = TitleFinder()
+        finders.append(finder)
+        page = extract(path, page_no, pdf_page, finder)
         # strip() taie spațiile și rândurile goale de la capete.
         if not page.text.strip():
             page.text = ocr_page(path, page_no)
         page.text = normalize(page.text)
         pages.append(page)
         page_done()
+    normal = normal_size(finders)
+    # Un document doar din pagini scanate nu are mărimi de scris, deci nici
+    # titluri. zip dă fiecare pagină împreună cu căutătorul ei.
+    if normal is not None:
+        for page, finder in zip(pages, finders):
+            page.titles = finder.titles(normal)
     return pages
 
 
-def extract(path: str, page_no: int, pdf_page) -> Page:
+def extract(path: str, page_no: int, pdf_page, finder: TitleFinder) -> Page:
     """Întoarce textul scris în pagină și semnele de text ascuns găsite în el.
 
-    path și page_no spun de unde se desenează pagina, când e nevoie.
+    path și page_no spun de unde se desenează pagina, când e nevoie. finder
+    primește fiecare bucată de text, pentru alegerea de mai târziu a
+    titlurilor.
     """
     # Mulțime: un motiv găsit pe mai multe bucăți de text e ținut o dată.
     reasons = set()
@@ -66,6 +83,7 @@ def extract(path: str, page_no: int, pdf_page) -> Page:
     # pypdf cheamă funcția asta pentru fiecare bucată de text din pagină.
     def visit(piece, cm, tm, font_dict, font_size):
         reasons.update(piece_reasons(piece, cm, tm, font_size, pdf_page.cropbox))
+        finder.visit(piece, cm, tm, font_size)
 
     unseen = UnseenTextFinder(pdf_page)
     # \x00 e caracterul nul. PostgreSQL refuză un text care îl conține, deci
@@ -85,7 +103,7 @@ def extract(path: str, page_no: int, pdf_page) -> Page:
     if has_invisible_characters(text):
         reasons.add("zero_width")
     # sorted: aceeași pagină dă mereu motivele în aceeași ordine.
-    return Page(text, sorted(reasons))
+    return Page(text, sorted(reasons), [])
 
 
 def draw_page(path: str, page_no: int) -> tuple[int, int, bytes]:

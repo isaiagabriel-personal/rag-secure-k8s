@@ -114,13 +114,13 @@ def finish_job(version_id: uuid.UUID, pages: list[Page]) -> None:
         # aceeași comandă. Primind o listă, execute rulează comanda o dată
         # pentru fiecare pagină. enumerate numără paginile începând de la 1.
         # O pagină e suspectă dacă are cel puțin un motiv; bool dă False
-        # pentru lista goală. CAST spune bazei că lista e una de texte.
+        # pentru lista goală. CAST spune bazei că o listă e una de texte.
         connection.execute(
             text(
                 "INSERT INTO pages (version_id, kb_id, page_no, text, "
-                "suspicious, suspicious_reasons) "
+                "suspicious, suspicious_reasons, titles) "
                 "SELECT id, kb_id, :page_no, :text, "
-                ":suspicious, CAST(:reasons AS text[]) "
+                ":suspicious, CAST(:reasons AS text[]), CAST(:titles AS text[]) "
                 "FROM document_versions WHERE id = :version_id"
             ),
             [
@@ -130,6 +130,7 @@ def finish_job(version_id: uuid.UUID, pages: list[Page]) -> None:
                     "text": page.text,
                     "suspicious": bool(page.reasons),
                     "reasons": page.reasons,
+                    "titles": page.titles,
                 }
                 for page_no, page in enumerate(pages, start=1)
             ],
