@@ -1,13 +1,17 @@
 """Testele citirii textului din PDF (app/pdf_text.py).
 
-Nu au nevoie de bază de date: citesc câte un fișier din tests/files. Testul
+Nu au nevoie de bază de date: citesc câte un fișier din tests/files sau
+unul creat de test. Testul
 paginii scanate cere programele pdftoppm și tesseract (cu limba ron) pe
 mașina care rulează testele.
 """
 
 from pathlib import Path
 
-from app.pdf_text import read_pages
+import pytest
+from pypdf import PdfWriter
+
+from app.pdf_text import MAX_PAGES, TooManyPages, read_pages
 
 # Dosarul cu fișierele de probă, aflat lângă acest fișier.
 FILES = Path(__file__).parent / "files"
@@ -44,3 +48,20 @@ def test_titlurile_sunt_randurile_scrise_mai_mare():
         "1. Un titlu care se intinde pe doua randuri",
         "1.1 Al doilea titlu",
     ]
+
+
+def test_un_document_peste_limita_nu_e_citit(tmp_path):
+    # tmp_path: un dosar temporar, dat de pytest fiecărui test.
+    path = tmp_path / "prea_lung.pdf"
+    writer = PdfWriter()
+    # 595 × 842 de puncte: mărimea unei pagini A4.
+    for _ in range(MAX_PAGES + 1):
+        writer.add_blank_page(width=595, height=842)
+    writer.write(path)
+    pages_read = []
+
+    # pytest.raises: testul trece doar dacă blocul aruncă eroarea dată.
+    with pytest.raises(TooManyPages):
+        read_pages(str(path), lambda: pages_read.append(1))
+
+    assert pages_read == []

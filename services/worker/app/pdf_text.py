@@ -21,6 +21,12 @@ OCR_LANGUAGE = "ron"
 OCR_DPI = "300"
 # Câte secunde are voie să dureze fiecare dintre cele două programe.
 OCR_TIMEOUT = 60
+# Cel mai mare număr de pagini primit într-un document.
+MAX_PAGES = 300
+
+
+class TooManyPages(Exception):
+    """Documentul are mai multe pagini decât MAX_PAGES."""
 
 
 # dataclass scrie singur crearea obiectului: Page("un text", ["tiny_font"]).
@@ -43,11 +49,17 @@ def read_pages(path: str, page_done=lambda: None) -> list[Page]:
     scriere (common/normalize.py). Titlurile se aleg la sfârșit, când se
     știe mărimea scrisului normal al documentului (app/titles.py). page_done
     e o funcție chemată după fiecare pagină terminată; dacă lipsește, nu se
-    cheamă nimic.
+    cheamă nimic. Un document cu mai mult de MAX_PAGES pagini oprește citirea
+    cu eroarea TooManyPages, înainte de prima pagină.
     """
     # PdfReader deschide fișierul; fiecare pagină e citită abia când îi vine
     # rândul.
     reader = PdfReader(path)
+    # Numărul paginilor vine din lista paginilor fișierului, fără citirea lor.
+    if len(reader.pages) > MAX_PAGES:
+        raise TooManyPages(
+            f"Documentul are {len(reader.pages)} de pagini; limita este {MAX_PAGES}."
+        )
     pages = []
     # Câte un căutător de titluri pentru fiecare pagină, în aceeași ordine.
     finders = []
