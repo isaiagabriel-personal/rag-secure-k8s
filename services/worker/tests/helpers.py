@@ -162,6 +162,7 @@ def publish_version(monkeypatch, version_id: uuid.UUID, content: bytes) -> Memor
     # testului: main.get_blob_store() întoarce stocarea din memorie.
     monkeypatch.setattr(main, "get_blob_store", lambda: store)
     monkeypatch.setattr(main, "embed", fake_embed)
+    monkeypatch.setattr(main, "embed_ready", lambda: None)
     # MemoryQueue: coadă ținută în memorie, cu aceleași metode ca cea reală.
     # Mesajul poartă id-ul ca text, la fel cum îl trimite api.
     queue = MemoryQueue()

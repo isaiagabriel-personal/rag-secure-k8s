@@ -27,7 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 
 from app.chunking import split_document
-from app.embed import embed
+from app.embed import embed, embed_ready
 from app.jobs import (
     fail_job,
     find_blob_path,
@@ -200,6 +200,10 @@ def extract(version_id: uuid.UUID) -> bool:
 
 def index(version_id: uuid.UUID) -> None:
     """Taie versiunea dată în fragmente și le scrie cu vectorii lor."""
+    # Verificarea vine înaintea numărării încercării: un embed oprit nu consumă
+    # încercările documentului. Eroarea oprește procesul, iar mesajul rămâne
+    # în coadă până când embed răspunde.
+    embed_ready()
     if not start_job(version_id, "index"):
         return
     document_title, pages = read_stored_pages(version_id)

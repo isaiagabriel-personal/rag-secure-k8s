@@ -15,6 +15,19 @@ import urllib.request
 BATCH = 2
 # După câte secunde fără răspuns cererea e socotită eșuată.
 EMBED_TIMEOUT = 60
+# Cât așteaptă verificarea din embed_ready; /info răspunde în milisecunde.
+READY_TIMEOUT = 5
+
+
+def embed_ready() -> None:
+    """Aruncă o eroare dacă serviciul embed nu răspunde.
+
+    /info răspunde fără să treacă prin model, deci nu așteaptă după loturile
+    în calcul.
+    """
+    urllib.request.urlopen(
+        os.environ["EMBED_URL"] + "/info", timeout=READY_TIMEOUT
+    ).close()
 
 
 def embed(texts: list[str], beat) -> list[list[float]]:

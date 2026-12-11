@@ -9,6 +9,8 @@ Are nevoie de o bază de date PostgreSQL cu migrările aplicate. Se rulează cu:
 scripts/test-worker.sh
 """
 
+import pytest
+
 from app import main
 from app.jobs import finish_ocr
 from app.pdf_text import Page
@@ -45,6 +47,7 @@ def test_o_versiune_cu_textul_scos_e_doar_indexata(monkeypatch):
         raise AssertionError("PDF-ul a fost citit din nou.")
 
     monkeypatch.setattr(main, "embed", recording_embed)
+    monkeypatch.setattr(main, "embed_ready", lambda: None)
     monkeypatch.setattr(main, "read_pages", read_pages_again)
     queue = MemoryQueue()
     queue.publish("ingest", {"version_id": str(version_id)})
@@ -70,3 +73,25 @@ def test_o_versiune_cu_textul_scos_e_doar_indexata(monkeypatch):
     assert state.version_status == "ready"
     assert state.job_status == "done"
     assert queue.unconfirmed == {}
+
+
+def test_un_embed_oprit_nu_consuma_incercarile(monkeypatch):
+    version_id = new_version()
+    finish_ocr(version_id, [Page("Se face ecografie.", [], [])])
+
+    def embed_stopped():
+        raise ConnectionRefusedError("embed nu răspunde")
+
+    monkeypatch.setattr(main, "embed_ready", embed_stopped)
+    queue = MemoryQueue()
+    queue.publish("ingest", {"version_id": str(version_id)})
+
+    with pytest.raises(ConnectionRefusedError):
+        main.work_once(queue)
+
+    # Jobul index n-a fost atins: nicio încercare numărată.
+    state = read_state(version_id, "index")
+    assert state.job_status == "queued"
+    assert state.attempts == 0
+    # Mesajul a rămas neconfirmat: RabbitMQ îl livrează din nou.
+    assert len(queue.unconfirmed) == 1
