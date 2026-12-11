@@ -61,6 +61,11 @@ spec:
               containerPort: 9000
           # Variabilele de mediu ale containerului.
           env:
+            # Adresa serviciului embed, de la care workerul cere vectorii
+            # fragmentelor (app/embed.py): Service-ul „embed" din acest chart
+            # (embed.yaml), pe portul 80.
+            - name: EMBED_URL
+              value: http://embed
             # Variabilele din care common/database.py alcătuiește adresa bazei de date.
             - name: DB_HOST
               value: {{ .Values.database.host | quote }}

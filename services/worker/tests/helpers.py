@@ -1,7 +1,7 @@
 """Ajutoare folosite de testele care lucrează cu baza de date.
 
 Workerul se conectează ca app_worker, care are voie doar să schimbe versiuni,
-pagini și joburi. Rândurile de care are nevoie un test (cont, bază de
+pagini, fragmente și joburi. Rândurile de care are nevoie un test (cont, bază de
 cunoștințe, document, versiune, job) sunt create aici cu utilizatorul
 administrator, la fel cum în cluster le creează api.
 """
@@ -18,6 +18,8 @@ from app.jobs import find_blob_path
 from common.memory_blob_store import MemoryBlobStore
 from common.memory_queue import MemoryQueue
 
+# Câte numere are un vector bge-m3, cât cere coloana vector(1024).
+DIMENSIONS = 1024
 # Motorul de conexiuni al administratorului. Gol până la prima folosire.
 saved_admin_engine = None
 
@@ -95,15 +97,16 @@ def new_version() -> uuid.UUID:
         connection.execute(
             text(
                 "INSERT INTO jobs (type, version_id, kb_id) "
-                "VALUES ('ocr', :version_id, :kb_id)"
+                "VALUES ('ocr', :version_id, :kb_id), "
+                "('index', :version_id, :kb_id)"
             ),
             {"version_id": version_id, "kb_id": kb_id},
         )
     return version_id
 
 
-def read_state(version_id: uuid.UUID):
-    """Întoarce starea versiunii și a jobului ei de extragere a textului.
+def read_state(version_id: uuid.UUID, job_type: str):
+    """Întoarce starea versiunii și a jobului ei din etapa dată (ocr sau index).
 
     Rândul întors are câmpurile version_status, pages_count, job_status,
     attempts și last_error.
@@ -116,9 +119,9 @@ def read_state(version_id: uuid.UUID):
                 "jobs.status AS job_status, jobs.attempts, jobs.last_error "
                 "FROM document_versions "
                 "JOIN jobs ON jobs.version_id = document_versions.id "
-                "WHERE document_versions.id = :id AND jobs.type = 'ocr'"
+                "WHERE document_versions.id = :id AND jobs.type = :type"
             ),
-            {"id": version_id},
+            {"id": version_id, "type": job_type},
         ).one()
 
 
@@ -137,8 +140,15 @@ def read_pages_text(version_id: uuid.UUID) -> list[str]:
         )
 
 
+def fake_embed(texts: list[str], beat) -> list[list[float]]:
+    """Ține locul serviciului embed: întoarce același vector pentru fiecare text."""
+    return [[0.1] * DIMENSIONS for _ in texts]
+
+
 def publish_version(monkeypatch, version_id: uuid.UUID, content: bytes) -> MemoryQueue:
     """Pregătește prelucrarea unei versiuni: fișierul ei în stocare și mesajul în coadă.
+
+    Serviciul embed e înlocuit cu fake_embed, ca testul să nu aibă nevoie de model.
 
     Întoarce coada, în care așteaptă mesajul versiunii. content e conținutul
     fișierului pe care îl va descărca workerul.
@@ -151,8 +161,24 @@ def publish_version(monkeypatch, version_id: uuid.UUID, content: bytes) -> Memor
     # monkeypatch, primit de test de la pytest, înlocuiește o funcție pe durata
     # testului: main.get_blob_store() întoarce stocarea din memorie.
     monkeypatch.setattr(main, "get_blob_store", lambda: store)
+    monkeypatch.setattr(main, "embed", fake_embed)
     # MemoryQueue: coadă ținută în memorie, cu aceleași metode ca cea reală.
     # Mesajul poartă id-ul ca text, la fel cum îl trimite api.
     queue = MemoryQueue()
     queue.publish("ingest", {"version_id": str(version_id)})
     return queue
+
+
+def read_chunks(version_id: uuid.UUID) -> list:
+    """Întoarce fragmentele scrise pentru versiune, în ordinea lor.
+
+    Fiecare rând are câmpurile chunk_no, page_no, title, text și suspicious.
+    """
+    with admin_engine().begin() as connection:
+        return connection.execute(
+            text(
+                "SELECT chunk_no, page_no, title, text, suspicious FROM chunks "
+                "WHERE version_id = :id ORDER BY chunk_no"
+            ),
+            {"id": version_id},
+        ).all()

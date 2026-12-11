@@ -1,7 +1,7 @@
 # embed: serviciul care transformă texte în vectori cu modelul bge-m3.
 #
 # Un vector e o listă de 1024 de numere care descrie sensul unui text; texte
-# cu sens apropiat au vectori apropiați. worker-index cere vectorii
+# cu sens apropiat au vectori apropiați. worker cere vectorii
 # fragmentelor, iar api vectorul întrebării. Modelul e ținut o singură dată,
 # aici, nu în fiecare pod care are nevoie de el.
 #

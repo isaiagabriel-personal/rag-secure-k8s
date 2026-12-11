@@ -5,7 +5,7 @@ import json
 import pika
 
 # Cozile aplicației. Sunt create la conectare, dacă nu există deja.
-QUEUE_NAMES = ["ingest", "index", "maintenance"]
+QUEUE_NAMES = ["ingest", "maintenance"]
 
 # Cât așteaptă receive un mesaj înainte să întoarcă None.
 WAIT_SECONDS = 5

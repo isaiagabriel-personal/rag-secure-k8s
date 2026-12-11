@@ -89,9 +89,9 @@ def test_un_mesaj_prelucrat_e_scos_din_coada_si_confirmat(monkeypatch):
     assert queue.waiting["ingest"] == []
     # Niciun mesaj livrat nu a rămas neconfirmat.
     assert queue.unconfirmed == {}
-    # Prelucrarea s-a încheiat, iar paginile sunt în bază, în ordine.
-    state = read_state(version_id)
-    assert state.version_status == "ocr_done"
+    # Ambele etape s-au încheiat, iar paginile sunt în bază, în ordine.
+    state = read_state(version_id, "ocr")
+    assert state.version_status == "ready"
     assert state.job_status == "done"
     assert state.pages_count == 2
     assert read_pages_text(version_id) == ["Pagina unu", "Pagina doi"]
@@ -104,7 +104,7 @@ def test_un_pdf_care_nu_poate_fi_citit_e_marcat_esuat(monkeypatch):
 
     main.work_once(queue)
 
-    state = read_state(version_id)
+    state = read_state(version_id, "ocr")
     assert state.version_status == "failed"
     assert state.job_status == "failed"
     # Eroarea de citire e notată în job.

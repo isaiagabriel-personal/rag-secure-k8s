@@ -11,10 +11,10 @@ cloud "Microsoft Azure (West Europe)" as AZ {
   node "AKS – node pool system\n1–3 × Standard_D2s_v5" as NP1 {
     node "pod web ×2" as PWEB
     node "pod api ×2" as PAPI
-    node "pod worker-ocr ×0–5" as POCR
-    node "pod worker-index ×0–5" as PIDX
+    node "pod worker ×0–5" as PWRK
+    node "pod embed ×1 (TEI, bge-m3)\nvolum persistent cu modelul" as PEMB
     node "pod Traefik" as PING
-    queue "pod RabbitMQ\n(cozile ingest, index, maintenance;\nvolum persistent)" as SB
+    queue "pod RabbitMQ\n(cozile ingest, maintenance;\nvolum persistent)" as SB
     node "namespace monitoring:\npoduri Prometheus, Grafana,\nPrometheus Operator, kube-state-metrics" as PMON
     node "pod node-exporter\n(câte unul pe fiecare nod)" as PNE1
   }
@@ -53,11 +53,11 @@ PAPI --> PG
 PAPI --> BLOB
 PAPI --> SB
 PAPI --> PLLM
-POCR --> SB
-POCR --> BLOB
-POCR --> PG
-PIDX --> SB
-PIDX --> PG
+PWRK --> SB
+PWRK --> BLOB
+PWRK --> PG
+PWRK --> PEMB
+PAPI --> PEMB
 PAPI ..> KV : prin CSI
 MI ..> PAPI : identitate fără parolă
 GHA --> REG : build (amd64 + arm64) + push
@@ -68,8 +68,7 @@ PL ..> OLL : LLM_URL
 TILT --> LREG : build local + push\n(doar în dezvoltare)
 LREG ..> PL : pull imagini de lucru
 PMON ..> PAPI : /metrics :8000
-PMON ..> POCR : /metrics :9000\n(PodMonitor)
-PMON ..> PIDX : /metrics :9000\n(PodMonitor)
+PMON ..> PWRK : /metrics :9000\n(PodMonitor)
 PMON ..> PNE1 : /metrics
 PMON ..> PNE2 : /metrics
 @enduml

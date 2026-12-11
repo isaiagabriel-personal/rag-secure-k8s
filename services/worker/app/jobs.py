@@ -2,16 +2,18 @@
 
 Un job e rândul din tabela jobs care ține evidența unei etape de prelucrare
 pentru o versiune: câte încercări s-au făcut, în ce stare e și ultima eroare.
-Rândul e creat de api, la încărcarea documentului.
+Fiecare versiune are două joburi, ocr și index, create de api la încărcarea
+documentului.
 
-Prelucrarea începe cu start_job și se încheie cu finish_job, la reușită, sau
-cu fail_job, la eșec.
+Fiecare etapă începe cu start_job și se încheie la reușită cu finish_ocr sau
+finish_index, iar la eșec cu fail_job.
 """
 
 import uuid
 
 from sqlalchemy import text
 
+from app.chunking import Chunk, StoredPage
 from app.pdf_text import Page
 from common.database import get_engine
 
@@ -20,6 +22,8 @@ from common.database import get_engine
 MAX_ATTEMPTS = 3
 # Eroarea scrisă în job când numărul de încercări a fost depășit.
 TOO_MANY_ATTEMPTS = f"Prelucrarea a fost întreruptă de {MAX_ATTEMPTS} ori."
+# Starea versiunii cât lucrează fiecare etapă: tipul jobului -> starea.
+RUNNING_STATUS = {"ocr": "ocr_running", "index": "indexing"}
 
 
 def find_blob_path(version_id: uuid.UUID) -> str | None:
@@ -36,8 +40,19 @@ def find_blob_path(version_id: uuid.UUID) -> str | None:
         ).scalar_one_or_none()
 
 
-def start_job(version_id: uuid.UUID) -> bool:
-    """Notează o încercare nouă de prelucrare a versiunii date.
+def find_status(version_id: uuid.UUID) -> str | None:
+    """Întoarce starea versiunii date, sau None dacă versiunea nu mai există."""
+    with get_engine().begin() as connection:
+        return connection.execute(
+            text("SELECT status FROM document_versions WHERE id = :id"),
+            {"id": version_id},
+        ).scalar_one_or_none()
+
+
+def start_job(version_id: uuid.UUID, job_type: str) -> bool:
+    """Notează o încercare nouă a etapei date pentru versiunea dată.
+
+    job_type e etapa: ocr sau index.
 
     Întoarce True dacă prelucrarea poate începe. Întoarce False dacă nu mai e
     nimic de făcut: jobul e deja încheiat, versiunea a fost ștearsă sau
@@ -54,36 +69,36 @@ def start_job(version_id: uuid.UUID) -> bool:
         job = connection.execute(
             text(
                 "UPDATE jobs SET attempts = attempts + 1, status = 'running' "
-                "WHERE version_id = :version_id AND type = 'ocr' "
+                "WHERE version_id = :version_id AND type = :type "
                 "AND status IN ('queued', 'running') "
                 "RETURNING attempts"
             ),
-            {"version_id": version_id},
+            {"version_id": version_id, "type": job_type},
         ).fetchone()
         # Niciun rând schimbat: mesajul e o repetare sau versiunea nu mai există.
         if job is None:
             return False
         if job.attempts > MAX_ATTEMPTS:
-            mark_failed(connection, version_id, TOO_MANY_ATTEMPTS)
+            mark_failed(connection, version_id, job_type, TOO_MANY_ATTEMPTS)
             return False
         connection.execute(
-            text("UPDATE document_versions SET status = 'ocr_running' WHERE id = :id"),
-            {"id": version_id},
+            text("UPDATE document_versions SET status = :status WHERE id = :id"),
+            {"id": version_id, "status": RUNNING_STATUS[job_type]},
         )
         return True
 
 
-def mark_failed(connection, version_id: uuid.UUID, error: str) -> None:
-    """Trece jobul și versiunea în starea „failed" și notează eroarea.
+def mark_failed(connection, version_id: uuid.UUID, job_type: str, error: str) -> None:
+    """Trece jobul etapei date și versiunea în starea „failed" și notează eroarea.
 
     connection e o conexiune cu tranzacția deschisă de cel care cheamă.
     """
     connection.execute(
         text(
             "UPDATE jobs SET status = 'failed', finished_at = now(), "
-            "last_error = :error WHERE version_id = :version_id AND type = 'ocr'"
+            "last_error = :error WHERE version_id = :version_id AND type = :type"
         ),
-        {"version_id": version_id, "error": error},
+        {"version_id": version_id, "type": job_type, "error": error},
     )
     connection.execute(
         text("UPDATE document_versions SET status = 'failed' WHERE id = :id"),
@@ -91,13 +106,13 @@ def mark_failed(connection, version_id: uuid.UUID, error: str) -> None:
     )
 
 
-def fail_job(version_id: uuid.UUID, error: str) -> None:
-    """Încheie prelucrarea versiunii cu eșec, din cauza erorii date."""
+def fail_job(version_id: uuid.UUID, job_type: str, error: str) -> None:
+    """Încheie etapa dată cu eșec, din cauza erorii date."""
     with get_engine().begin() as connection:
-        mark_failed(connection, version_id, error)
+        mark_failed(connection, version_id, job_type, error)
 
 
-def finish_job(version_id: uuid.UUID, pages: list[Page]) -> None:
+def finish_ocr(version_id: uuid.UUID, pages: list[Page]) -> None:
     """Scrie paginile versiunii și încheie prelucrarea cu succes.
 
     pages sunt paginile citite, în ordine. Cele patru scrieri sunt într-o
@@ -152,6 +167,88 @@ def finish_job(version_id: uuid.UUID, pages: list[Page]) -> None:
             text(
                 "UPDATE jobs SET status = 'done', finished_at = now() "
                 "WHERE version_id = :version_id AND type = 'ocr'"
+            ),
+            {"version_id": version_id},
+        )
+
+
+def read_stored_pages(version_id: uuid.UUID) -> tuple[str, list[StoredPage]]:
+    """Întoarce titlul documentului și paginile versiunii date, în ordine."""
+    with get_engine().begin() as connection:
+        document_title = connection.execute(
+            text(
+                "SELECT documents.title FROM documents "
+                "JOIN document_versions ON document_versions.document_id = documents.id "
+                "WHERE document_versions.id = :id"
+            ),
+            {"id": version_id},
+        ).scalar_one()
+        rows = connection.execute(
+            text(
+                "SELECT page_no, text, titles, suspicious FROM pages "
+                "WHERE version_id = :version_id ORDER BY page_no"
+            ),
+            {"version_id": version_id},
+        )
+        # Câmpurile rândului vin în ordinea din SELECT, ca și cele din StoredPage.
+        return document_title, [StoredPage(*row) for row in rows]
+
+
+def finish_index(
+    version_id: uuid.UUID,
+    chunks: list[Chunk],
+    vectors: list[list[float]],
+    title_vectors: dict[str, list[float]],
+) -> None:
+    """Scrie fragmentele versiunii cu vectorii lor și încheie indexarea cu succes.
+
+    vectors[i] e vectorul fragmentului chunks[i]; title_vectors dă vectorul
+    fiecărui titlu. Scrierile sunt într-o singură tranzacție.
+    """
+    with get_engine().begin() as connection:
+        # Fragmentele rămase de la o încercare întreruptă sunt șterse, ca o
+        # indexare reluată să nu le dubleze.
+        connection.execute(
+            text("DELETE FROM chunks WHERE version_id = :version_id"),
+            {"version_id": version_id},
+        )
+        # Un document fără niciun fragment (de exemplu, doar bibliografie) e
+        # gata fără să scrie ceva; execute nu primește o listă goală.
+        if chunks:
+            # kb_id e luat din rândul versiunii, ca la pagini. Vectorii pleacă
+            # ca text, „[0.01, -0.2, ...]", formă pe care pgvector o citește
+            # direct; CAST spune bazei că textul e un vector.
+            connection.execute(
+                text(
+                    "INSERT INTO chunks (version_id, kb_id, page_no, chunk_no, "
+                    "title, text, embedding, title_embedding, suspicious) "
+                    "SELECT id, kb_id, :page_no, :chunk_no, :title, :text, "
+                    "CAST(:embedding AS vector), CAST(:title_embedding AS vector), "
+                    ":suspicious FROM document_versions WHERE id = :version_id"
+                ),
+                [
+                    {
+                        "version_id": version_id,
+                        "page_no": chunk.page_no,
+                        "chunk_no": chunk_no,
+                        "title": chunk.title,
+                        "text": chunk.text,
+                        "embedding": str(vector),
+                        "title_embedding": str(title_vectors[chunk.title]),
+                        "suspicious": chunk.suspicious,
+                    }
+                    # Fragmentele sunt numerotate de la 0, ca în tabela chunks.
+                    for chunk_no, (chunk, vector) in enumerate(zip(chunks, vectors))
+                ],
+            )
+        connection.execute(
+            text("UPDATE document_versions SET status = 'ready' WHERE id = :id"),
+            {"id": version_id},
+        )
+        connection.execute(
+            text(
+                "UPDATE jobs SET status = 'done', finished_at = now() "
+                "WHERE version_id = :version_id AND type = 'index'"
             ),
             {"version_id": version_id},
         )

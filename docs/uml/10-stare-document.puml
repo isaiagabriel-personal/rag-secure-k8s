@@ -4,13 +4,13 @@ skinparam defaultFontName Arial
 skinparam shadowing false
 
 [*] --> uploaded : POST documents\n(fișier în Blob, mesaj în ingest)
-uploaded --> ocr_running : worker-ocr preia mesajul
+uploaded --> ocr_running : worker preia mesajul\n(etapa ocr)
 ocr_running --> ocr_done : text extras,\nfără pagini suspecte
 ocr_running --> quarantined : pagini suspecte și\nQUARANTINE_MODE = block
 ocr_running --> failed : eroare după 3 încercări\n(jobs.status = failed)
-quarantined --> ocr_done : owner aprobă\n(document.approved)
+quarantined --> ocr_done : owner aprobă\n(api trimite din nou\nmesajul în ingest)
 quarantined --> rejected : owner respinge
-ocr_done --> indexing : worker-index preia mesajul
+ocr_done --> indexing : același worker trece\nla etapa index
 indexing --> ready : chunks scrise,\nversiunea veche ștearsă
 indexing --> failed : eroare după 3 livrări
 ready --> superseded : re-upload\n(versiune nouă)

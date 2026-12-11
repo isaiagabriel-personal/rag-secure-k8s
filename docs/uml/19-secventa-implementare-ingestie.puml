@@ -11,11 +11,10 @@ participant "KnowledgeBaseService" as K
 database "PostgreSQL" as DB
 participant "AzureBlobStore" as B
 participant "RabbitMqQueue" as Q
-participant "worker-ocr\nOcrWorker" as O
+participant "worker" as O
 participant "TesseractOcr /\npypdf" as T
 participant "HiddenTextDetector" as H
-participant "worker-index\nIndexWorker" as I
-participant "BgeM3Embeddings" as E
+participant "embed (TEI)\nbge-m3" as E
 participant "PgvectorStore" as V
 
 U -> W : alege fișierul, apasă Încarcă
@@ -31,31 +30,33 @@ A --> W : 202 {version_id}
 W --> U : "Document în procesare"
 Q -> O : receive("ingest") (peek-lock)
 O -> DB : SELECT status WHERE id=version_id
-alt status != uploaded
+alt status = ready sau failed
   O -> Q : complete(mesaj)  (idempotent)
 else
-  O -> DB : UPDATE status=ocr_running
-  O -> B : get(blob_path)
-  O -> T : extract(pdf)  (text nativ sau OCR ron)
-  T --> O : pagini
-  O -> H : analyze(pagina) pentru fiecare pagină
-  H --> O : motive (white_text, tiny_font, offpage, zero_width, metadata)
-  O -> DB : INSERT pages (text, suspicious, reasons)
-  alt pagini suspecte și QUARANTINE_MODE=block
-    O -> DB : UPDATE status=quarantined
-  else
-    O -> DB : UPDATE status=ocr_done
-    O -> Q : send("index", {type: document.ocr_done, version_id, kb_id})
+  opt status = uploaded (etapa ocr)
+    O -> DB : UPDATE status=ocr_running
+    O -> B : get(blob_path)
+    O -> T : extract(pdf)  (text nativ sau OCR ron)
+    T --> O : pagini
+    O -> H : analyze(pagina) pentru fiecare pagină
+    H --> O : motive (white_text, tiny_font, offpage, zero_width, metadata)
+    O -> DB : INSERT pages (text, suspicious, reasons)
+    alt pagini suspecte și QUARANTINE_MODE=block
+      O -> DB : UPDATE status=quarantined
+    else
+      O -> DB : UPDATE status=ocr_done
+    end
+  end
+  opt status = ocr_done sau indexing (etapa index, același proces)
+    O -> DB : UPDATE status=indexing
+    O -> DB : SELECT pages WHERE version_id
+    O -> O : split(pagini) pe titluri, cel mult 2.000 de caractere
+    O -> E : POST /embed (HTTP, loturi de câte 2): titluri, titlu + text
+    E --> O : doi vectori (1024) pe fragment
+    O -> V : upsertChunks(version, chunks)  (tranzacție: insert + delete versiune veche)
+    V -> DB : INSERT chunks ...; DELETE chunks WHERE version_id = veche
+    O -> DB : UPDATE status=ready
   end
   O -> Q : complete(mesaj)
 end
-Q -> I : receive("index")
-I -> DB : SELECT pages WHERE version_id
-I -> I : chunk(text) ~500 tokeni, suprapunere 50
-I -> E : embed(chunks)
-E --> I : vectori (1024)
-I -> V : upsertChunks(version, chunks)  (tranzacție: insert + delete versiune veche)
-V -> DB : INSERT chunks ...; DELETE chunks WHERE version_id = veche
-I -> DB : UPDATE status=ready
-I -> Q : complete(mesaj)
 @enduml

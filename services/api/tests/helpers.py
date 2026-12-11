@@ -154,13 +154,16 @@ def count_documents(kb_id: str) -> int:
         ).scalar()
 
 
-def find_job(version_id: str):
-    """Întoarce jobul versiunii date, sau None dacă nu există."""
+def find_jobs(version_id: str) -> list:
+    """Întoarce joburile versiunii date, ca perechi (tip, stare), ordonate după tip."""
     with get_engine().begin() as connection:
         return connection.execute(
-            text("SELECT type, status FROM jobs WHERE version_id = :version_id"),
+            text(
+                "SELECT type, status FROM jobs WHERE version_id = :version_id "
+                "ORDER BY type"
+            ),
             {"version_id": version_id},
-        ).fetchone()
+        ).all()
 
 
 def set_storage_limit(user_id: str, limit_bytes: int) -> None:

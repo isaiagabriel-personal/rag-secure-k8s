@@ -98,12 +98,11 @@ package "Furnizori (interfețe)" {
 }
 
 package "worker" {
-  class OcrWorker {
+  class Worker {
     +handle(mesaj)
-  }
-  class IndexWorker {
-    +handle(mesaj)
-    -chunk(text) : list<str>
+    -extract(versiune) : bool
+    -index(versiune)
+    -split(pagini) : list<Chunk>
   }
 }
 
@@ -118,11 +117,10 @@ AskService --> KnowledgeBaseService
 DocumentService --> BlobStore
 DocumentService --> Queue
 DocumentService --> KnowledgeBaseService
-OcrWorker --> OcrProvider
-OcrWorker --> HiddenTextDetector
-OcrWorker --> BlobStore
-OcrWorker --> Queue
-IndexWorker --> EmbeddingProvider
-IndexWorker --> VectorStore
-IndexWorker --> Queue
+Worker --> OcrProvider
+Worker --> HiddenTextDetector
+Worker --> BlobStore
+Worker --> Queue
+Worker --> EmbeddingProvider
+Worker --> VectorStore
 @enduml

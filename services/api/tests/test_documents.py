@@ -16,7 +16,7 @@ from common.memory_queue import MemoryQueue
 from tests.helpers import (
     add_member,
     count_documents,
-    find_job,
+    find_jobs,
     find_versions,
     new_account,
     new_client,
@@ -66,9 +66,9 @@ def test_proprietarul_incarca_un_document(monkeypatch):
     assert str(version.uploaded_by) == owner["id"]
     # Fișierul e în stocare, la calea scrisă în rând.
     assert store.files[version.blob_path] == content
-    # Etapa de scoatere a textului e în evidență, iar workerul e anunțat.
-    job = find_job(version.id)
-    assert (job.type, job.status) == ("ocr", "queued")
+    # Ambele etape de prelucrare sunt în evidență, iar workerul e anunțat.
+    jobs = [tuple(job) for job in find_jobs(version.id)]
+    assert jobs == [("index", "queued"), ("ocr", "queued")]
     assert queue.receive("ingest").content == {"version_id": str(version.id)}
 
 

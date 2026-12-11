@@ -1,5 +1,10 @@
 """Serviciul worker: procesează în fundal, fără să primească cereri de la clienți.
 
+Fiecare document trece prin două etape, făcute de același pod, una după alta:
+
+    ocr    scoate textul paginilor din fișierul încărcat
+    index  taie paginile în fragmente și le scrie cu vectorii lor
+
 Are două părți care rulează în același proces:
 
 - bucla de lucru: ia pe rând mesajele din coada ingest și le prelucrează;
@@ -20,7 +25,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 
-from app.jobs import fail_job, find_blob_path, finish_job, start_job
+from app.chunking import split_document
+from app.embed import embed
+from app.jobs import (
+    fail_job,
+    find_blob_path,
+    find_status,
+    finish_index,
+    finish_ocr,
+    read_stored_pages,
+    start_job,
+)
 from app.messages import open_queue
 from app.pdf_text import OCR_TIMEOUT, read_pages
 from app.storage import get_blob_store
@@ -33,7 +48,7 @@ log = logging.getLogger(__name__)
 # ca cele două servicii să poată rula simultan pe același calculator.
 PORT = 9000
 # După câte secunde fără niciun pas terminat bucla e socotită blocată. Un pas
-# e un mesaj sau o pagină de document. O pagină poate dura cât timpul maxim
+# e un mesaj, o pagină de document sau un lot de vectori. O pagină poate dura cât timpul maxim
 # al celor două programe de OCR; peste el se adaugă o rezervă.
 STALLED_AFTER_SECONDS = 2 * OCR_TIMEOUT + 30
 
@@ -45,7 +60,7 @@ LOOP_ITERATIONS = Counter(
 
 
 class Heartbeat:
-    """Ține minte când a terminat bucla ultimul pas: un mesaj sau o pagină."""
+    """Ține minte când a terminat bucla ultimul pas: un mesaj, o pagină sau un lot."""
 
     def __init__(self):
         self.beat()
@@ -107,7 +122,7 @@ def work_once(queue):
 
 
 def process(content):
-    """Prelucrează versiunea de document numită în conținutul unui mesaj."""
+    """Duce versiunea numită în mesaj prin etapele care i-au rămas."""
     # version_id e pus în mesaj de api, la încărcare. Un mesaj fără el nu are
     # un job pe care să se numere încercările, deci nu e reluat.
     try:
@@ -115,10 +130,32 @@ def process(content):
     except KeyError, ValueError:
         log.warning(f"Mesaj neînțeles: {content}")
         return
-    blob_path = find_blob_path(version_id)
-    if blob_path is None:
+    status = find_status(version_id)
+    if status is None:
         log.warning(f"Versiunea {version_id} nu mai există.")
         return
+    # Textul nu e încă scos: întâi OCR-ul.
+    if status in ("uploaded", "ocr_running"):
+        if not extract(version_id):
+            return
+    # Textul e scos de o încercare anterioară, oprită înaintea indexării, se
+    # trece direct la indexare. Orice altă stare (ready, failed) vine de la un
+    # mesaj repetat: nu e nimic de făcut.
+    elif status not in ("ocr_done", "indexing"):
+        return
+    index(version_id)
+
+
+def extract(version_id: uuid.UUID) -> bool:
+    """Scoate textul paginilor versiunii date și îl scrie în bază.
+
+    Întoarce True dacă paginile sunt scrise. Întoarce False dacă versiunea a
+    eșuat sau nu mai e nimic de făcut.
+    """
+    blob_path = find_blob_path(version_id)
+    # Versiunea a fost ștearsă între timp.
+    if blob_path is None:
+        return False
     # Fișier temporar în /tmp, șters la ieșirea din bloc.
     with tempfile.NamedTemporaryFile(suffix=".pdf") as pdf_file:
         # Descărcarea vine înaintea numărării încercării: o stocare care nu
@@ -126,8 +163,8 @@ def process(content):
         get_blob_store().load(blob_path, pdf_file)
         # Scrie pe disc și ce a rămas în tamponul de scriere.
         pdf_file.flush()
-        if not start_job(version_id):
-            return
+        if not start_job(version_id, "ocr"):
+            return False
         # Un PDF care nu poate fi citit dă aceeași eroare la orice reluare:
         # versiunea e marcată eșuată pe loc, cu eroarea notată. E prins orice
         # fel de eroare, fiindcă un fișier stricat poate opri citirea oriunde.
@@ -139,16 +176,38 @@ def process(content):
             # log.exception scrie și drumul erorii prin cod.
             log.exception(f"Versiunea {version_id} nu a putut fi citită.")
             # Din eroare se păstrează felul ei și cel mult 500 de caractere.
-            fail_job(version_id, f"{type(error).__name__}: {error}"[:500])
-            return
-        # Baza cere cel puțin o pagină pe versiune.
-        if not pages:
-            fail_job(version_id, "Documentul nu are nicio pagină.")
-            return
-        # Scrierea în bază e în afara blocului try: dacă baza nu răspunde,
-        # procesul se oprește, iar mesajul e livrat din nou.
-        finish_job(version_id, pages)
-        log.info(f"Versiunea {version_id}: {len(pages)} pagini scrise.")
+            fail_job(version_id, "ocr", f"{type(error).__name__}: {error}"[:500])
+            return False
+    # Baza cere cel puțin o pagină pe versiune.
+    if not pages:
+        fail_job(version_id, "ocr", "Documentul nu are nicio pagină.")
+        return False
+    # Scrierea în bază e în afara blocului try: dacă baza nu răspunde,
+    # procesul se oprește, iar mesajul e livrat din nou.
+    finish_ocr(version_id, pages)
+    log.info(f"Versiunea {version_id}: {len(pages)} pagini scrise.")
+    return True
+
+
+def index(version_id: uuid.UUID) -> None:
+    """Taie versiunea dată în fragmente și le scrie cu vectorii lor."""
+    if not start_job(version_id, "index"):
+        return
+    document_title, pages = read_stored_pages(version_id)
+    chunks = split_document(document_title, pages)
+    # Fragmentele aceleiași secțiuni au același titlu: fiecare titlu e
+    # vectorizat o singură dată, iar vectorul lui e copiat pe fiecare fragment.
+    # Acoladele fac o mulțime, în care fiecare titlu apare o singură dată.
+    titles = sorted({chunk.title for chunk in chunks})
+    # zip pune perechi titlu - vector; dict le face căutabile după titlu.
+    title_vectors = dict(zip(titles, embed(titles, heartbeat.beat)))
+    # Vectorul unui fragment se calculează din titlu și text împreună.
+    texts = [f"{chunk.title}\n{chunk.text}" for chunk in chunks]
+    vectors = embed(texts, heartbeat.beat)
+    # Dacă baza sau embed nu răspund, procesul se oprește cu eroare, iar
+    # mesajul e livrat din nou; după MAX_ATTEMPTS încercări versiunea e eșuată.
+    finish_index(version_id, chunks, vectors, title_vectors)
+    log.info(f"Versiunea {version_id}: {len(chunks)} fragmente scrise.")
 
 
 def run_loop(stop, queue):

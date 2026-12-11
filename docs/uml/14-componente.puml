@@ -13,11 +13,11 @@ package "Cluster Kubernetes" {
   package "namespace rag" {
     [web\nReact, servit de nginx] as WEB
     [api\nFastAPI\n+ InjectionGuard + OutputFilter] as API
-    [worker-ocr\npypdf, Tesseract,\nHiddenTextDetector] as OCR
-    [worker-index\nbge-m3] as IDX
+    [worker\npypdf, Tesseract,\nHiddenTextDetector,\nfragmentare, client embed] as WRK
+    [embed\nText Embeddings Inference\nbge-m3, o copie] as EMB
     [llm\nvLLM (rezervă: Ollama)\n(node pool GPU)] as LLM
     [Secrets Store CSI\n(Key Vault)] as CSI
-    queue "RabbitMQ\ningest / index / maintenance" as SB
+    queue "RabbitMQ\ningest / maintenance" as SB
   }
   package "namespace monitoring" {
     [Prometheus + Grafana\n(kube-prometheus-stack)] as MON
@@ -45,20 +45,18 @@ API --> PG : SQL (rol app_user)
 API --> BLOB : put / get
 API --> SB : send
 API --> LLM : /v1/chat/completions
-SB --> OCR : ingest
-SB --> IDX : index
-OCR --> BLOB : get
-OCR --> PG : pages (rol app_worker)
-IDX --> PG : chunks (rol app_worker)
+SB --> WRK : ingest
+WRK --> BLOB : get
+WRK --> PG : pages, chunks (rol app_worker)
+WRK --> EMB : POST /embed (loturi de 2)
+API --> EMB : POST /embed (întrebarea)
 KEDA ..> SB : citește lungimea cozilor
-KEDA ..> OCR : scalează 0–10
-KEDA ..> IDX : scalează 0–10
+KEDA ..> WRK : scalează 0–5
 CSI --> KV : citește secretele
 CSI ..> API : montează secretele
-OP ..> MON : lista de ținte,\ndin obiectele ServiceMonitor (api)\nși PodMonitor (workeri)
+OP ..> MON : lista de ținte,\ndin obiectele ServiceMonitor (api)\nși PodMonitor (worker)
 MON ..> API : /metrics :8000
-MON ..> OCR : /metrics :9000\n(direct la pod, fără Service)
-MON ..> IDX : /metrics :9000\n(direct la pod, fără Service)
+MON ..> WRK : /metrics :9000\n(direct la pod, fără Service)
 GHA --> REG : push imagini
 GHA ..> API : helm upgrade (OIDC)
 REG ..> API : pull

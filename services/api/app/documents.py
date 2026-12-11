@@ -141,11 +141,13 @@ def upload_document(
                     "uploaded_by": user.id,
                 },
             )
-            # Jobul: evidența primei etape de prelucrare, scoaterea textului.
+            # Joburile: evidența celor două etape de prelucrare, scoaterea
+            # textului și indexarea. A doua așteaptă până se încheie prima.
             connection.execute(
                 text(
                     "INSERT INTO jobs (type, version_id, kb_id) "
-                    "VALUES ('ocr', :version_id, :kb_id)"
+                    "VALUES ('ocr', :version_id, :kb_id), "
+                    "('index', :version_id, :kb_id)"
                 ),
                 {"version_id": version_id, "kb_id": kb_id},
             )
