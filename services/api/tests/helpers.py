@@ -173,3 +173,43 @@ def set_storage_limit(user_id: str, limit_bytes: int) -> None:
             text("UPDATE users SET storage_limit_bytes = :limit WHERE id = :id"),
             {"limit": limit_bytes, "id": user_id},
         )
+
+
+def fail_indexing(version_id: str) -> None:
+    """Aduce versiunea în starea lăsată de o indexare eșuată.
+
+    Textul e scos (jobul ocr e încheiat), iar jobul index și-a epuizat
+    încercările.
+    """
+    with get_engine().begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE jobs SET status = 'done' "
+                "WHERE version_id = :id AND type = 'ocr'"
+            ),
+            {"id": version_id},
+        )
+        connection.execute(
+            text(
+                "UPDATE jobs SET status = 'failed', attempts = 4, "
+                "last_error = 'eroare de probă', finished_at = now() "
+                "WHERE version_id = :id AND type = 'index'"
+            ),
+            {"id": version_id},
+        )
+        connection.execute(
+            text("UPDATE document_versions SET status = 'failed' WHERE id = :id"),
+            {"id": version_id},
+        )
+
+
+def find_job(version_id: str, job_type: str):
+    """Întoarce starea, încercările și eroarea jobului de tipul dat al versiunii."""
+    with get_engine().begin() as connection:
+        return connection.execute(
+            text(
+                "SELECT status, attempts, last_error FROM jobs "
+                "WHERE version_id = :id AND type = :type"
+            ),
+            {"id": version_id, "type": job_type},
+        ).fetchone()

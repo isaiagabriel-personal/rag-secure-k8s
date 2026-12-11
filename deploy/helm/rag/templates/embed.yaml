@@ -109,29 +109,34 @@ spec:
             # sistemului de fișiere e doar pentru citire.
             - name: tmp
               mountPath: /tmp
-          # Proba de pregătire: podul primește cereri abia după ce modelul e
-          # încărcat și ruta /health răspunde.
+          # Proba de pregătire: podul primește cereri cât timp ruta /info răspunde.
+          # /info răspunde fără model; /health trece un text prin model și
+          # așteaptă după lotul în calcul, deci întârzie cât timp se indexează.
           readinessProbe:
             httpGet:
-              path: /health
+              path: /info
               port: http
             periodSeconds: 5
-          # Proba de pornire: la prima pornire, descărcarea modelului poate dura
-          # câteva minute. Până trece această probă, proba de viață nu rulează.
-          # 120 de încercări la 10 secunde: cel mult 20 de minute.
+          # Proba de pornire: trece când /health răspunde, adică modelul e
+          # încărcat. La prima pornire, descărcarea modelului poate dura câteva
+          # minute: 120 de încercări la 10 secunde, cel mult 20 de minute.
+          # Până trece această probă, celelalte două nu rulează.
           startupProbe:
             httpGet:
               path: /health
               port: http
             periodSeconds: 10
             failureThreshold: 120
-          # Proba de viață: dacă /health nu mai răspunde de mai multe ori la
-          # rând, containerul e repornit.
+          # Proba de viață: dacă /info nu răspunde un minut întreg (6
+          # încercări la rând, fiecare așteptată 5 secunde), containerul e
+          # repornit.
           livenessProbe:
             httpGet:
-              path: /health
+              path: /info
               port: http
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
           # Restricțiile de securitate ale containerului.
           securityContext:
             # Refuză pornirea dacă procesul ar rula ca root (UID 0). Imaginea
@@ -155,9 +160,10 @@ spec:
             requests:
               cpu: {{ .Values.embed.cpuRequest }}
               memory: {{ .Values.embed.memoryRequest }}
-            # Plafonul de memorie; peste el containerul e oprit și repornit.
-            # Fără plafon de procesor: ia cât e liber pe nod.
+            # Plafoanele: peste memorie containerul e oprit și repornit; la
+            # procesor e doar încetinit.
             limits:
+              cpu: {{ .Values.embed.cpuLimit }}
               memory: {{ .Values.embed.memoryLimit }}
       volumes:
         # Discul modelului, cerut mai sus.

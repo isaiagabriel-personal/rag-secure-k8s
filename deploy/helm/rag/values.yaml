@@ -136,8 +136,10 @@ embed:
   maxBatchTokens: 2048
   # Mărimea discului pentru model (varianta ONNX are 2,27 GB).
   storage: 5Gi
-  # Procesor garantat: un nucleu. Fără plafon, ca să folosească tot ce e liber.
+  # Procesor garantat (un nucleu) și plafonul lui (două). Fără plafon, modelul
+  # ia toate procesoarele nodului, iar podurile vecine nu mai răspund.
   cpuRequest: "1"
+  cpuLimit: "2"
   # Memorie garantată și plafonul ei, pornind de la cei 2,3 GB măsurați.
   memoryRequest: 3Gi
   memoryLimit: 4Gi

@@ -16,6 +16,8 @@ from common.memory_queue import MemoryQueue
 from tests.helpers import (
     add_member,
     count_documents,
+    fail_indexing,
+    find_job,
     find_jobs,
     find_versions,
     new_account,
@@ -213,3 +215,49 @@ def test_un_strain_primeste_acelasi_raspuns_ca_la_un_document_inexistent(monkeyp
     assert missing.status_code == 404
     # Din răspuns nu se poate afla care dintre cele două documente există.
     assert refused.json() == missing.json()
+
+
+def retry(account: dict, version_id: str):
+    """Cere reluarea prelucrării versiunii date, în numele contului dat."""
+    return client.post(f"/api/versions/{version_id}/retry", headers=account["headers"])
+
+
+def test_o_indexare_esuata_e_reluata_fara_scoaterea_textului(monkeypatch):
+    _store, queue = use_memory_services(monkeypatch)
+    owner = new_account("reia-1@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Reluare 1")
+    version_id = upload(owner, kb_id, b"%PDF-1.7 reluare unu").json()["version_id"]
+    # Mesajul urcării e scos din coadă, ca să rămână doar cel al reluării.
+    queue.receive("ingest")
+    fail_indexing(version_id)
+    response = retry(owner, version_id)
+    assert response.status_code == 200
+    assert response.json()["status"] == "ocr_done"
+    assert find_versions(kb_id)[0].status == "ocr_done"
+    # Jobul index are din nou toate încercările; jobul ocr rămâne încheiat.
+    assert tuple(find_job(version_id, "index")) == ("queued", 0, None)
+    assert find_job(version_id, "ocr").status == "done"
+    assert queue.receive("ingest").content == {"version_id": version_id}
+
+
+def test_o_versiune_care_nu_a_esuat_nu_e_reluata(monkeypatch):
+    _store, queue = use_memory_services(monkeypatch)
+    owner = new_account("reia-2@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Reluare 2")
+    version_id = upload(owner, kb_id, b"%PDF-1.7 reluare doi").json()["version_id"]
+    queue.receive("ingest")
+    assert retry(owner, version_id).status_code == 409
+    assert find_versions(kb_id)[0].status == "uploaded"
+    assert queue.receive("ingest") is None
+
+
+def test_un_cititor_nu_poate_relua_prelucrarea(monkeypatch):
+    use_memory_services(monkeypatch)
+    owner = new_account("reia-3@test.invalid")
+    reader = new_account("cititor-reia-3@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Reluare 3")
+    add_member(client, owner, kb_id, reader, "reader")
+    version_id = upload(owner, kb_id, b"%PDF-1.7 reluare trei").json()["version_id"]
+    fail_indexing(version_id)
+    assert retry(reader, version_id).status_code == 403
+    assert find_versions(kb_id)[0].status == "failed"

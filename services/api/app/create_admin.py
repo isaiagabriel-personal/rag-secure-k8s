@@ -5,6 +5,8 @@ cluster. Adresa și numele afișat sunt argumente, iar parola e cerută la
 tastatură, ca să nu rămână în istoricul terminalului:
 
     python -m app.create_admin adresa@exemplu.ro "Nume afișat"
+
+În podul api, Python-ul cu bibliotecile aplicației e /app/.venv/bin/python.
 """
 
 import getpass

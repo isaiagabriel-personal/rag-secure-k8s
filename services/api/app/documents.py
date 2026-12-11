@@ -31,6 +31,7 @@ DUPLICATE_REFUSAL = "Fișierul există deja în această bază de cunoștințe."
 # Același răspuns pentru un document care nu există și pentru unul la care
 # contul nu are acces, ca un străin să nu poată afla ce identificatori există.
 DOCUMENT_NOT_FOUND = "Documentul nu există."
+VERSION_NOT_FOUND = "Versiunea nu există."
 
 
 # UploadFile: fișierul trimis în câmpul „file" al formularului. FastAPI l-a
@@ -241,3 +242,84 @@ def read_document(document_id: uuid.UUID, user: Row = Depends(current_user)):
             for version in versions
         ],
     }
+
+
+@router.post("/api/versions/{version_id}/retry")
+def retry_version(version_id: uuid.UUID, user: Row = Depends(current_user)):
+    """Reia prelucrarea unei versiuni eșuate.
+
+    Au voie proprietarul bazei, editorii ei și administratorii. Etapa
+    încheiată înainte de eșec nu se mai face o dată: dacă textul a fost
+    scos, workerul face doar indexarea.
+    """
+    with get_engine().begin() as connection:
+        version = connection.execute(
+            text("SELECT kb_id FROM document_versions WHERE id = :id"),
+            {"id": version_id},
+        ).fetchone()
+        if version is None:
+            raise HTTPException(404, VERSION_NOT_FOUND)
+        try:
+            check_role(
+                connection,
+                version.kb_id,
+                user,
+                {"owner", "editor"},
+                "Doar proprietarul și editorii pot relua prelucrarea.",
+            )
+        except HTTPException as error:
+            # Un cont care nu e membru nu află că versiunea există.
+            if error.status_code == 404:
+                raise HTTPException(404, VERSION_NOT_FOUND) from error
+            raise
+        # Starea de la care pornește workerul: ocr_done dacă textul a fost
+        # deja scos, altfel uploaded.
+        ocr_done = connection.execute(
+            text(
+                "SELECT 1 FROM jobs WHERE version_id = :id "
+                "AND type = 'ocr' AND status = 'done'"
+            ),
+            {"id": version_id},
+        ).fetchone()
+        status = "ocr_done" if ocr_done else "uploaded"
+        # Condiția status = 'failed' face ca, la două cereri simultane, doar
+        # prima să schimbe rândul; a doua nu mai găsește o versiune eșuată.
+        retried = connection.execute(
+            text(
+                "UPDATE document_versions SET status = :status "
+                "WHERE id = :id AND status = 'failed' RETURNING id"
+            ),
+            {"id": version_id, "status": status},
+        ).fetchone()
+        if retried is None:
+            raise HTTPException(409, "Doar o prelucrare eșuată poate fi reluată.")
+        # Jobul eșuat primește din nou toate încercările.
+        connection.execute(
+            text(
+                "UPDATE jobs SET status = 'queued', attempts = 0, "
+                "last_error = NULL, finished_at = NULL "
+                "WHERE version_id = :id AND status = 'failed'"
+            ),
+            {"id": version_id},
+        )
+
+    # Mesajul pleacă după ce schimbările sunt confirmate, ca workerul să le
+    # găsească.
+    try:
+        queue = open_queue()
+        try:
+            queue.publish("ingest", {"version_id": str(version_id)})
+        finally:
+            queue.close()
+    except Exception as error:
+        log.exception("Mesajul de prelucrare nu a putut fi trimis.")
+        with get_engine().begin() as connection:
+            connection.execute(
+                text("UPDATE document_versions SET status = 'failed' WHERE id = :id"),
+                {"id": version_id},
+            )
+        raise HTTPException(
+            503, "Prelucrarea nu a putut fi reluată. Încearcă din nou."
+        ) from error
+
+    return {"version_id": str(version_id), "status": status}
