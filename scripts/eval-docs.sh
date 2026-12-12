@@ -10,6 +10,8 @@
 #
 # Din câteva pagini ale ghidurilor face și variante scanate, PDF-uri doar cu
 # imagini, pentru drumul de OCR. Are nevoie de pdftoppm (poppler) și de uv.
+# Pentru clusterul de pe Mac pregătește, în tests/eval/docs/mac/, bucăți de
+# câte 10 pagini cu paginile întrebărilor de evaluare.
 #
 # Poate fi rulat de mai multe ori: un fișier deja făcut nu e făcut din nou.
 #
@@ -98,6 +100,48 @@ PY
   mv "$DEST/$scan_name.part" "$DEST/$scan_name"
   rm -rf "$images"
 done
+
+# Setul pentru clusterul de pe Mac, care nu duce ghidurile întregi: bucăți de
+# câte 10 pagini, doar cele pe care stau răspunsurile întrebărilor de
+# evaluare, plus variantele scanate. Fiecare ghid are dosarul lui în
+# tests/eval/docs/mac/, iar fiecare dosar devine o bază de cunoștințe.
+# Pe fiecare linie: ghidul, dosarul lui și prima pagină a fiecărei bucăți.
+PIECES="
+esc-2021-insuficienta-cardiaca.pdf insuficienta-cardiaca 11 41
+esc-2023-sindroame-coronariene-acute.pdf sindroame-coronariene 1 21 31 71
+esc-2023-cardiomiopatii.pdf cardiomiopatii 11 41 51
+"
+
+echo "$PIECES" | while read -r source folder firsts; do
+  [ -z "$source" ] && continue
+  mkdir -p "$DEST/mac/$folder"
+  # Bucățile se taie cu pypdf, adus de uv doar pentru această rulare; o bucată
+  # deja tăiată nu e tăiată din nou.
+  uv run --quiet --no-project --with pypdf python - "$DEST/$source" "$DEST/mac/$folder" $firsts <<'PY'
+import sys
+from pathlib import Path
+
+from pypdf import PdfReader, PdfWriter
+
+source, folder, firsts = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
+reader = PdfReader(source)
+for first in map(int, firsts):
+    last = min(first + 9, len(reader.pages))
+    output = folder / f"{source.stem}-p{first}-{last}.pdf"
+    if output.exists():
+        print(f"Există deja: {output.name}")
+        continue
+    writer = PdfWriter()
+    # Paginile din pypdf sunt numărate de la 0.
+    for page in reader.pages[first - 1 : last]:
+        writer.add_page(page)
+    writer.write(output)
+    print(f"Tăiat: {output.name}")
+PY
+done
+# Variantele scanate merg în dosarul ghidului din care vin.
+cp -n "$DEST/scanat-insuficienta-cardiaca-p15-18.pdf" "$DEST/mac/insuficienta-cardiaca/"
+cp -n "$DEST/scanat-sindroame-coronariene-p33-35.pdf" "$DEST/mac/sindroame-coronariene/"
 
 echo
 echo "Gata. Documentele sunt în: $DEST"

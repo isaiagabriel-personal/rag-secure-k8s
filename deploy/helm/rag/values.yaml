@@ -41,9 +41,10 @@ api:
 # Setările serviciului worker.
 worker:
   # Cel mai mare număr de poduri pornite de KEDA, câte unul pe document
-  # (worker-scaledobject.yaml). Plafonul ține prelucrarea în rafală pe
-  # nodurile existente.
-  maxReplicas: 5
+  # (worker-scaledobject.yaml). Indexarea așteaptă după embed, care are o
+  # singură copie: doi workeri îl țin ocupat, mai mulți doar stau la coadă
+  # și ajung să depășească EMBED_TIMEOUT. Crește odată cu copiile lui embed.
+  maxReplicas: 2
   image:
     # Numele imaginii, fără tag: adresa registry-ului (ghcr.io), contul
     # și numele imaginii.

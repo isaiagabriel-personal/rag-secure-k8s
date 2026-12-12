@@ -13,8 +13,10 @@ import urllib.request
 # utilizatorilor: o întrebare venită între două loturi așteaptă cel mult un
 # lot, aproximativ o secundă pe CPU.
 BATCH = 2
-# După câte secunde fără răspuns cererea e socotită eșuată.
-EMBED_TIMEOUT = 60
+# După câte secunde fără răspuns cererea e socotită eșuată. Cererile venite
+# deodată sunt calculate de embed într-un lot comun, care pe CPU poate dura
+# peste un minut.
+EMBED_TIMEOUT = 120
 # Cât așteaptă verificarea din embed_ready; /info răspunde în milisecunde.
 READY_TIMEOUT = 5
 

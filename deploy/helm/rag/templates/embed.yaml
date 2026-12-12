@@ -21,6 +21,12 @@ kind: PersistentVolumeClaim
 metadata:
   name: embed-model
   namespace: {{ .Release.Namespace }}
+  # Discul rămâne la ștergerea aplicației, ca modelul (~2,3 GB) să nu fie
+  # descărcat din nou: tilt down îl ocolește pe Mac, helm uninstall în Azure.
+  # Se șterge doar cu mâna: kubectl delete pvc embed-model.
+  annotations:
+    tilt.dev/down-policy: keep
+    helm.sh/resource-policy: keep
 spec:
   # Volumul poate fi montat pentru scriere de un singur nod.
   accessModes: ["ReadWriteOnce"]

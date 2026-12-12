@@ -8,10 +8,10 @@ node "Laptopul utilizatorului" as LAP {
 }
 
 cloud "Microsoft Azure (West Europe)" as AZ {
-  node "AKS – node pool system\n1–3 × Standard_D2s_v5" as NP1 {
+  node "AKS – node pool system\n1–2 × Standard_D4s_v5" as NP1 {
     node "pod web ×2" as PWEB
     node "pod api ×2" as PAPI
-    node "pod worker ×0–5" as PWRK
+    node "pod worker ×0–2" as PWRK
     node "pod embed ×1 (TEI, bge-m3)\nvolum persistent cu modelul" as PEMB
     node "pod Traefik" as PING
     queue "pod RabbitMQ\n(cozile ingest, maintenance;\nvolum persistent)" as SB

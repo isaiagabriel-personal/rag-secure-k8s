@@ -21,13 +21,15 @@ resource "azurerm_kubernetes_cluster" "main" {
   # și componentele clusterului. Fiecare cluster are obligatoriu unul.
   default_node_pool {
     name = "system"
-    # Tipul mașinii: 2 procesoare virtuale, 8 GB de memorie.
-    vm_size = "Standard_D2s_v5"
+    # Tipul mașinii: 4 procesoare virtuale, 16 GB de memorie. Pe un nod stau
+    # embed (până la 2 procesoare și ~3 GB), workerii, RabbitMQ, KEDA și
+    # monitorizarea; pe 2 procesoare nu încap.
+    vm_size = "Standard_D4s_v5"
     # Numărul de noduri crește și scade singur între cele două limite, după
     # câte poduri sunt de pus pe noduri.
     auto_scaling_enabled = true
     min_count            = 1
-    max_count            = 3
+    max_count            = 2
     # Subrețeaua în care stau nodurile (network.tf).
     vnet_subnet_id = azurerm_subnet.aks.id
   }

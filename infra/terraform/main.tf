@@ -48,8 +48,10 @@ provider "azurerm" {
 resource "azurerm_resource_group" "main" {
   # Numele din Azure.
   name = "rg-licenta"
-  # Regiunea, adică centrul de date. westeurope e în Olanda.
-  location = "westeurope"
+  # Regiunea, adică centrul de date. swedencentral e în Suedia, aleasă pe
+  # 12.12.2026 pentru preț (nodul D4s_v5 și GPU-ul T4 sunt mai ieftine decât
+  # în westeurope); rămâne doar dacă acolo e aprobată cota de GPU.
+  location = "swedencentral"
 }
 
 # Sufix întâmplător pentru numele care trebuie să fie unice în tot Azure,
