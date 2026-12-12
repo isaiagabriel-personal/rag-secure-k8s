@@ -8,7 +8,10 @@
 # lor și întrebările de evaluare; PDF-urile ajung în tests/eval/docs/, dosar
 # ignorat de git.
 #
-# Poate fi rulat de mai multe ori: un fișier deja descărcat nu e luat din nou.
+# Din câteva pagini ale ghidurilor face și variante scanate, PDF-uri doar cu
+# imagini, pentru drumul de OCR. Are nevoie de pdftoppm (poppler) și de uv.
+#
+# Poate fi rulat de mai multe ori: un fișier deja făcut nu e făcut din nou.
 #
 # Folosire: scripts/eval-docs.sh
 
@@ -50,6 +53,50 @@ echo "$DOCS" | while read -r local_name remote_name; do
   curl --fail --silent --show-error --location \
     --output "$DEST/$local_name.part" "$BASE/$remote_name"
   mv "$DEST/$local_name.part" "$DEST/$local_name"
+done
+
+# Variantele scanate: câteva pagini din ghiduri, transformate în imagini și
+# puse într-un PDF fără strat de text, ca documentul să treacă prin OCR.
+# Paginile sunt cele pe care stau răspunsurile unor întrebări de evaluare.
+# Pe fiecare linie: numele PDF-ului scanat, ghidul din care vine, prima și
+# ultima pagină (numărate de la 1) și unghiul de rotire, în grade, al unei
+# scanări puțin strâmbe.
+SCANS="
+scanat-insuficienta-cardiaca-p15-18.pdf esc-2021-insuficienta-cardiaca.pdf 15 18 0
+scanat-sindroame-coronariene-p33-35.pdf esc-2023-sindroame-coronariene-acute.pdf 33 35 1
+"
+
+echo "$SCANS" | while read -r scan_name source first last angle; do
+  [ -z "$scan_name" ] && continue
+  if [ -f "$DEST/$scan_name" ]; then
+    echo "Există deja: $scan_name"
+    continue
+  fi
+  echo "Fac varianta scanată: $scan_name"
+  # Dosar temporar pentru imaginile paginilor, șters la ieșirea din script.
+  images="$(mktemp -d)"
+  trap 'rm -rf "$images"' EXIT
+  # pdftoppm desenează paginile first..last ca imagini PNG gri, la 200 de
+  # puncte pe inch, cam ca un scaner de birou.
+  pdftoppm -f "$first" -l "$last" -r 200 -gray -png "$DEST/$source" "$images/pagina"
+  # Pillow, o bibliotecă Python de lucru cu imagini, rotește fiecare imagine
+  # cu unghiul dat (marginile goale rămân albe) și le pune una după alta
+  # într-un PDF. uv aduce Pillow doar pentru această rulare.
+  uv run --quiet --no-project --with pillow python - "$images" "$angle" "$DEST/$scan_name.part" <<'PY'
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+images_dir, angle, output = sys.argv[1], float(sys.argv[2]), sys.argv[3]
+pages = [
+    Image.open(path).rotate(angle, fillcolor=255)
+    for path in sorted(Path(images_dir).glob("*.png"))
+]
+pages[0].save(output, "PDF", save_all=True, append_images=pages[1:], resolution=200)
+PY
+  mv "$DEST/$scan_name.part" "$DEST/$scan_name"
+  rm -rf "$images"
 done
 
 echo
