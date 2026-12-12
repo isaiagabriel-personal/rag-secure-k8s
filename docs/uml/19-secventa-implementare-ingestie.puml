@@ -28,15 +28,16 @@ A -> B : put("kb/{kb_id}/{version_id}.pdf", bytes)
 A -> Q : send("ingest", {type: document.uploaded, version_id, kb_id})
 A --> W : 202 {version_id}
 W --> U : "Document în procesare"
-Q -> O : receive("ingest") (peek-lock)
+Q -> O : receive("ingest") (mesajul rămâne neconfirmat până la ack)
+note over Q, O : prelucrarea rulează pe un fir separat; firul principal\nrăspunde semnalelor de viață ale RabbitMQ (keep_alive)
 O -> DB : SELECT status WHERE id=version_id
 alt status = ready sau failed
-  O -> Q : complete(mesaj)  (idempotent)
+  O -> Q : ack(mesaj)  (idempotent)
 else
   opt status = uploaded (etapa ocr)
     O -> DB : UPDATE status=ocr_running
     O -> B : get(blob_path)
-    O -> T : extract(pdf)  (text nativ sau OCR ron)
+    O -> T : extract(pdf)  (text nativ sau OCR ron;\npeste 300 de pagini: failed pe loc)
     T --> O : pagini
     O -> H : analyze(pagina) pentru fiecare pagină
     H --> O : motive (white_text, tiny_font, offpage, zero_width, metadata)
@@ -48,6 +49,7 @@ else
     end
   end
   opt status = ocr_done sau indexing (etapa index, același proces)
+    O -> E : GET /info (embed_ready: înainte de numărarea încercării)
     O -> DB : UPDATE status=indexing
     O -> DB : SELECT pages WHERE version_id
     O -> O : split(pagini) pe titluri, cel mult 2.000 de caractere
@@ -57,6 +59,6 @@ else
     V -> DB : INSERT chunks ...; DELETE chunks WHERE version_id = veche
     O -> DB : UPDATE status=ready
   end
-  O -> Q : complete(mesaj)
+  O -> Q : ack(mesaj)
 end
 @enduml

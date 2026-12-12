@@ -50,8 +50,8 @@ WRK --> BLOB : get
 WRK --> PG : pages, chunks (rol app_worker)
 WRK --> EMB : POST /embed (loturi de 2)
 API --> EMB : POST /embed (întrebarea)
-KEDA ..> SB : citește lungimea cozilor
-KEDA ..> WRK : scalează 0–5
+KEDA ..> SB : citește lungimea cozii ingest\n(pagina de administrare, HTTP 15672)
+KEDA ..> WRK : scalează 0–5,\nun pod pe mesaj
 CSI --> KV : citește secretele
 CSI ..> API : montează secretele
 OP ..> MON : lista de ținte,\ndin obiectele ServiceMonitor (api)\nși PodMonitor (worker)

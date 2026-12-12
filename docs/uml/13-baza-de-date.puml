@@ -63,6 +63,7 @@ entity pages {
   ocr_confidence : real
   *suspicious : bool
   *suspicious_reasons : text[]
+  *titles : text[]
 }
 entity chunks {
   *id : uuid <<PK>>
@@ -71,8 +72,10 @@ entity chunks {
   *kb_id : uuid <<FK>> (RLS)
   *page_no : int
   *chunk_no : int
+  *title : text
   *text : text
   tsv : tsvector <<calculată, GIN>>
+  *title_embedding : vector(1024) <<HNSW>>
   *embedding : vector(1024) <<HNSW>>
   *suspicious : bool
 }

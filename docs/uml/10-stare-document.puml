@@ -7,7 +7,7 @@ skinparam shadowing false
 uploaded --> ocr_running : worker preia mesajul\n(etapa ocr)
 ocr_running --> ocr_done : text extras,\nfără pagini suspecte
 ocr_running --> quarantined : pagini suspecte și\nQUARANTINE_MODE = block
-ocr_running --> failed : eroare după 3 încercări\n(jobs.status = failed)
+ocr_running --> failed : eroare după 3 încercări,\nsau pe loc: PDF necitibil,\npeste 300 de pagini
 quarantined --> ocr_done : owner aprobă\n(api trimite din nou\nmesajul în ingest)
 quarantined --> rejected : owner respinge
 ocr_done --> indexing : același worker trece\nla etapa index
@@ -16,6 +16,8 @@ indexing --> failed : eroare după 3 livrări
 ready --> superseded : re-upload\n(versiune nouă)
 superseded --> [*]
 rejected --> [*]
+failed --> uploaded : reluare (POST /versions/{id}/retry),\nocr neterminat; jobul revine la 0 încercări
+failed --> ocr_done : reluare, textul fusese scos
 failed --> [*] : ștergere / re-upload
 
 ready : fragmentele intră în căutare

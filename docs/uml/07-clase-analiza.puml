@@ -43,8 +43,10 @@ class Pagina {
 }
 class Fragment {
   +numar
+  +titlu
   +text
   +tsv
+  +embeddingTitlu[1024]
   +embedding[1024]
   +suspect
 }
