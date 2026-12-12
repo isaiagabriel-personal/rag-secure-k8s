@@ -61,6 +61,10 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.api.jwtSigningKeySecret.name }}
                   key: {{ .Values.api.jwtSigningKeySecret.key }}
+            # Adresa serviciului embed, care dă vectorul întrebării la căutare
+            # (common/embed.py): Service-ul „embed" din acest chart, portul 80.
+            - name: EMBED_URL
+              value: http://embed
             # Variabilele din care common/database.py alcătuiește adresa bazei de date.
             - name: DB_HOST
               value: {{ .Values.database.host | quote }}

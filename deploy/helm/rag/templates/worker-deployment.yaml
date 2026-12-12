@@ -65,7 +65,7 @@ spec:
           # Variabilele de mediu ale containerului.
           env:
             # Adresa serviciului embed, de la care workerul cere vectorii
-            # fragmentelor (app/embed.py): Service-ul „embed" din acest chart
+            # fragmentelor (common/embed.py): Service-ul „embed" din acest chart
             # (embed.yaml), pe portul 80.
             - name: EMBED_URL
               value: http://embed

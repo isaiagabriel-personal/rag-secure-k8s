@@ -27,7 +27,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 
 from app.chunking import split_document
-from app.embed import embed, embed_ready
 from app.jobs import (
     fail_job,
     find_blob_path,
@@ -40,6 +39,7 @@ from app.jobs import (
 from app.messages import open_queue
 from app.pdf_text import OCR_TIMEOUT, read_pages
 from app.storage import get_blob_store
+from common.embed import embed, embed_ready
 
 # Obiectul prin care acest fișier scrie în jurnalul podului. __name__ e
 # numele modulului.

@@ -39,12 +39,21 @@ docker_build(
     only=['worker', 'common'],
 )
 
-# Obiectele aplicației, obținute din chart cu helm template și aplicate de
-# Tilt în namespace-ul rag. Tag-urile sunt cerute de chart, dar valoarea lor
-# nu ajunge în cluster: Tilt o înlocuiește.
-k8s_yaml(helm(
+# Obiectele aplicației, obținute din chart cu helm template, în namespace-ul
+# rag. Tag-urile sunt cerute de chart, dar valoarea lor nu ajunge în cluster:
+# Tilt o înlocuiește.
+rendered = helm(
     'deploy/helm/rag',
     name='rag',
     namespace='rag',
     set=['api.image.tag=local', 'worker.image.tag=local'],
-))
+)
+
+# Discul cu modelul lui embed (~2,3 GB) nu e dat lui Tilt: când reia o
+# aplicare eșuată, Tilt șterge și recreează obiectele, iar modelul s-ar pierde.
+# kubectl apply îl creează dacă lipsește și nu șterge niciodată nimic.
+model_disk, rendered = filter_yaml(rendered, kind='PersistentVolumeClaim', name='embed-model')
+local('kubectl --context k3d-licenta apply -f -', stdin=model_disk, quiet=True)
+
+# Restul obiectelor le aplică Tilt.
+k8s_yaml(rendered)

@@ -1,5 +1,7 @@
 """Legătura cu serviciul embed, care calculează vectorii textelor cu bge-m3.
 
+O folosesc worker, pentru fragmente, și api, pentru întrebări.
+
 Variabila de mediu citită:
 
     EMBED_URL  adresa serviciului; în cluster, http://embed
@@ -32,7 +34,7 @@ def embed_ready() -> None:
     ).close()
 
 
-def embed(texts: list[str], beat) -> list[list[float]]:
+def embed(texts: list[str], beat=lambda: None) -> list[list[float]]:
     """Întoarce vectorul fiecărui text, în aceeași ordine.
 
     beat e chemat după fiecare lot, ca un document lung să nu pară o buclă

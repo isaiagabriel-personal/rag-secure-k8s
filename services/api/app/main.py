@@ -5,6 +5,7 @@ Rutele aplicației stau în fișiere separate și sunt adăugate aici:
 - app/auth.py             autentificarea
 - app/knowledge_bases.py  bazele de cunoștințe
 - app/documents.py        documentele
+- app/search.py           căutarea fragmentelor
 
 Rutele de infrastructură, folosite de Kubernetes și de Prometheus:
 
@@ -24,7 +25,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app import auth, documents, knowledge_bases
+from app import auth, documents, knowledge_bases, search
 from app.tokens import read_access_token
 from common.database import get_engine
 
@@ -42,6 +43,8 @@ app.include_router(auth.router)
 app.include_router(knowledge_bases.router)
 # Rutele documentelor.
 app.include_router(documents.router)
+# Căutarea.
+app.include_router(search.router)
 
 # Mărimea maximă a corpului unei cereri, în octeți.
 MAX_BODY_BYTES = 256 * 1024

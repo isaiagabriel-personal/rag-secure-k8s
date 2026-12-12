@@ -1,5 +1,7 @@
 """Ajutoare folosite de testele care lucrează cu rutele și cu baza de date."""
 
+import uuid
+
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -213,3 +215,69 @@ def find_job(version_id: str, job_type: str):
             ),
             {"id": version_id, "type": job_type},
         ).fetchone()
+
+
+def unit_vector(position: int) -> list[float]:
+    """Întoarce un vector de 1024 de numere, cu 1 pe poziția dată și 0 în rest.
+
+    Doi vectori cu 1 pe aceeași poziție sunt identici ca înțeles (distanța
+    cosinus 0); cu 1 pe poziții diferite sunt cât se poate de departe.
+    """
+    vector = [0.0] * 1024
+    vector[position] = 1.0
+    return vector
+
+
+def add_chunk(
+    kb_id: str,
+    uploaded_by: str,
+    chunk_text: str,
+    vector: list[float],
+    title_vector: list[float],
+    status: str = "ready",
+) -> str:
+    """Pune în baza de cunoștințe un document cu o versiune și un singur fragment.
+
+    Fragmentul are textul și vectorii dați, ca testul să știe dinainte ce
+    găsește căutarea. Întoarce id-ul fragmentului.
+    """
+    with get_engine().begin() as connection:
+        document_id = connection.execute(
+            text(
+                "INSERT INTO documents (kb_id, title) VALUES (:kb_id, 'Ghid de test') RETURNING id"
+            ),
+            {"kb_id": kb_id},
+        ).scalar()
+        version_id = connection.execute(
+            text(
+                "INSERT INTO document_versions "
+                "(document_id, kb_id, blob_path, sha256, size_bytes, status, uploaded_by) "
+                "VALUES (:document_id, :kb_id, 'test', :sha256, 1, :status, :uploaded_by) "
+                "RETURNING id"
+            ),
+            {
+                "document_id": document_id,
+                "kb_id": kb_id,
+                # O amprentă oarecare, de 64 de caractere hexazecimale.
+                "sha256": uuid.uuid4().hex * 2,
+                "status": status,
+                "uploaded_by": uploaded_by,
+            },
+        ).scalar()
+        return str(
+            connection.execute(
+                text(
+                    "INSERT INTO chunks (version_id, kb_id, page_no, chunk_no, title, "
+                    "text, embedding, title_embedding) "
+                    "VALUES (:version_id, :kb_id, 1, 0, 'Ghid de test', :text, "
+                    "CAST(:vector AS vector), CAST(:title_vector AS vector)) RETURNING id"
+                ),
+                {
+                    "version_id": version_id,
+                    "kb_id": kb_id,
+                    "text": chunk_text,
+                    "vector": str(vector),
+                    "title_vector": str(title_vector),
+                },
+            ).scalar()
+        )
