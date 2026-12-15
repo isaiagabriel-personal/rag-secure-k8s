@@ -64,6 +64,11 @@ spec:
               containerPort: 9000
           # Variabilele de mediu ale containerului.
           env:
+            # Pe "true", un document cu pagini suspecte așteaptă aprobarea
+            # proprietarului înainte de indexare (app/jobs.py). Pe "false",
+            # pentru măsurătorile suitei de atacuri fără carantină.
+            - name: QUARANTINE_ENABLED
+              value: {{ .Values.worker.quarantineEnabled | quote }}
             # Adresa serviciului embed, de la care workerul cere vectorii
             # fragmentelor (common/embed.py): Service-ul „embed" din acest chart
             # (embed.yaml), pe portul 80.

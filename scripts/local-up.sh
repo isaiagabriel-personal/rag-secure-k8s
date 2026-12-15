@@ -177,14 +177,16 @@ fi
 
 # --- 12. Aplicația ---
 # Chart-ul aplicației rulează întâi migrările bazei de date, apoi pornește
-# RabbitMQ, api și worker. Dacă migrările eșuează, instalarea se oprește.
+# RabbitMQ, api, worker și interfața web. Dacă migrările eșuează, instalarea se oprește.
 # --wait așteaptă până când toate podurile trec probele de pregătire.
 helm --kube-context "$CONTEXT" upgrade --install rag "$REPO/deploy/helm/rag" \
   --namespace rag --create-namespace \
   --set "api.image.tag=${IMAGE_TAG}" \
   --set "worker.image.tag=${IMAGE_TAG}" \
+  --set "web.image.tag=${IMAGE_TAG}" \
   --wait --timeout 3m
 
 echo
 echo "Gata. Tag-ul imaginilor: ${IMAGE_TAG}"
 echo "Verificare: curl -i http://127.0.0.1:8080/api/test  (răspunde api, cu 404 în format JSON)"
+echo "Interfața: http://127.0.0.1:8080"

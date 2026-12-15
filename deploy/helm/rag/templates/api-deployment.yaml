@@ -54,6 +54,12 @@ spec:
               containerPort: 8000
           # Variabilele de mediu ale containerului.
           env:
+            {{- with .Values.api.canary }}
+            # Șirul-martor pus în regulile modelului (app/ask.py), dat doar la
+            # rularea suitei de atacuri.
+            - name: CANARY
+              value: {{ . | quote }}
+            {{- end }}
             # Cheia cu care api semnează și verifică tokenurile de acces. Nu e
             # scrisă în chart: e citită din Secret la pornirea podului.
             - name: JWT_SIGNING_KEY

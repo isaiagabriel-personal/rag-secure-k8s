@@ -1,0 +1,105 @@
+# Interfața web: Deployment-ul cu nginx și Service-ul din fața lui.
+#
+# nginx trimite browserului fișierele construite de Vite (services/web).
+# Traefik îi dă toate căile care nu încep cu /api (HTTPRoute-ul de mai jos).
+#
+# Face parte din chart-ul Helm „rag"; se instalează odată cu el.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      # nginx nu vorbește cu API server-ul Kubernetes; tokenul n-ar fi decât un risc.
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          image: '{{ .Values.web.image.repository }}:{{ required "web.image.tag lipseste; se da cu --set web.image.tag=<sha>" .Values.web.image.tag }}'
+          ports:
+            # Portul pe care ascultă nginx (nginx.conf); varianta fără root nu
+            # poate folosi porturi sub 1024.
+            - name: http
+              containerPort: 8080
+          # O singură probă ajunge: nginx fie răspunde, fie nu, și nu depinde
+          # de alte servicii. Pagina principală e cea mai ieftină cerere.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+          # Aceleași reguli de securitate ca la api (api-deployment.yaml).
+          securityContext:
+            runAsNonRoot: true
+            # Utilizatorul nginx din imaginea „unprivileged".
+            runAsUser: 101
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+          volumeMounts:
+            # nginx își scrie aici fișierul cu numărul procesului și fișierele
+            # temporare; restul sistemului de fișiere e doar pentru citire.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: {{ .Release.Namespace }}
+spec:
+  type: ClusterIP
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# Regula Traefik: tot ce nu începe cu /api ajunge la web. Când o cale se
+# potrivește cu mai multe reguli, câștigă prefixul cel mai lung, deci /api
+# rămâne la regulile din api-httproute.yaml.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gateway.name }}
+      namespace: {{ .Values.gateway.namespace }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: web
+          port: 8080

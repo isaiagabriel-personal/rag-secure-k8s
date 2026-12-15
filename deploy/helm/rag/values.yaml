@@ -8,6 +8,9 @@
 api:
   # Câte poduri identice rulează.
   replicas: 2
+  # Șirul-martor pentru suita de atacuri (variabila CANARY). Gol: regulile
+  # modelului rămân fără el. Se dă la rulare cu --set api.canary=<șir>.
+  canary: ""
   image:
     # Numele imaginii, fără tag: adresa registry-ului (ghcr.io), contul
     # și numele imaginii. De aici o descarcă nodurile clusterului.
@@ -38,8 +41,23 @@ api:
   # (MAX_UPLOAD_BYTES, 300 MB).
   tmpSizeLimit: 1Gi
 
+# Setările interfeței web (nginx cu fișierele construite de Vite).
+web:
+  # Câte poduri rulează. Două, ca interfața să rămână disponibilă cât timp
+  # un pod e înlocuit; fiecare are nevoie de foarte puțină memorie.
+  replicas: 2
+  image:
+    # Numele imaginii, fără tag.
+    repository: ghcr.io/isaiagabriel-personal/rag-web
+    # Versiunea imaginii: SHA-ul commit-ului din care a fost construită.
+    # Se dă la instalare cu --set web.image.tag=<sha>.
+    tag: ""
+
 # Setările serviciului worker.
 worker:
+  # Carantina documentelor cu pagini suspecte (variabila QUARANTINE_ENABLED).
+  # Se oprește doar pentru măsurătorile suitei de atacuri.
+  quarantineEnabled: true
   # Cel mai mare număr de poduri pornite de KEDA, câte unul pe document
   # (worker-scaledobject.yaml). Indexarea așteaptă după embed, care are o
   # singură copie: doi workeri îl țin ocupat, mai mulți doar stau la coadă
@@ -154,3 +172,19 @@ gateway:
   # Namespace-ul în care se află. Gateway-ul trebuie să accepte rute din
   # namespace-ul aplicației; altfel ruta e ignorată.
   namespace: traefik
+# Regulile de rețea din namespace (templates/networkpolicy.yaml).
+networkPolicy:
+  enabled: true
+  # true pe Mac: Postgres și Azurite sunt poduri în namespace, iar modelul de
+  # limbaj e Ollama pe macOS. În Azure: false, iar Postgres e în subrețeaua
+  # de mai jos.
+  local: true
+  # Subrețeaua serverului Postgres din Azure (infra/terraform/network.tf).
+  postgresCidr: ""
+  # Portul pe care ascultă podul llm din Azure (vLLM).
+  llmPort: 8000
+  # Namespace-urile platformei care deschid conexiuni spre poduri.
+  namespaces:
+    traefik: traefik
+    monitoring: monitoring
+    keda: keda

@@ -38,6 +38,12 @@ docker_build(
     dockerfile='services/worker/Dockerfile',
     only=['worker', 'common'],
 )
+docker_build(
+    'ghcr.io/isaiagabriel-personal/rag-web',
+    'services',
+    dockerfile='services/web/Dockerfile',
+    only=['web'],
+)
 
 # Obiectele aplicației, obținute din chart cu helm template, în namespace-ul
 # rag. Tag-urile sunt cerute de chart, dar valoarea lor nu ajunge în cluster:
@@ -46,7 +52,7 @@ rendered = helm(
     'deploy/helm/rag',
     name='rag',
     namespace='rag',
-    set=['api.image.tag=local', 'worker.image.tag=local'],
+    set=['api.image.tag=local', 'worker.image.tag=local', 'web.image.tag=local'],
 )
 
 # Discul cu modelul lui embed (~2,3 GB) nu e dat lui Tilt: când reia o

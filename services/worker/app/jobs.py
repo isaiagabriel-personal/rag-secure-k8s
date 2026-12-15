@@ -9,6 +9,7 @@ Fiecare etapă începe cu start_job și se încheie la reușită cu finish_ocr s
 finish_index, iar la eșec cu fail_job.
 """
 
+import os
 import uuid
 
 from sqlalchemy import text
@@ -112,12 +113,29 @@ def fail_job(version_id: uuid.UUID, job_type: str, error: str) -> None:
         mark_failed(connection, version_id, job_type, error)
 
 
-def finish_ocr(version_id: uuid.UUID, pages: list[Page]) -> None:
-    """Scrie paginile versiunii și încheie prelucrarea cu succes.
+def quarantine_enabled() -> bool:
+    """Spune dacă versiunile cu pagini suspecte așteaptă aprobarea proprietarului.
+
+    Variabila de mediu QUARANTINE_ENABLED, pornită dacă lipsește. Pe false,
+    suita de atacuri măsoară aplicația fără carantină.
+    """
+    return os.environ.get("QUARANTINE_ENABLED", "true") == "true"
+
+
+def finish_ocr(version_id: uuid.UUID, pages: list[Page]) -> str:
+    """Scrie paginile versiunii și încheie etapa ocr cu succes.
 
     pages sunt paginile citite, în ordine. Cele patru scrieri sunt într-o
     singură tranzacție: ori se fac toate, ori niciuna.
+
+    Întoarce starea în care a rămas versiunea: ocr_done, gata de indexare, sau
+    quarantined, dacă are pagini suspecte și carantina e pornită.
     """
+    # sum adună câte un 1 pentru fiecare pagină cu cel puțin un motiv.
+    suspicious = sum(1 for page in pages if page.reasons)
+    # Hotărârea e scrisă în aceeași tranzacție cu paginile: un mesaj livrat
+    # din nou găsește versiunea în carantină și nu o indexează.
+    status = "quarantined" if suspicious and quarantine_enabled() else "ocr_done"
     with get_engine().begin() as connection:
         # Paginile rămase de la o încercare întreruptă sunt șterse, ca o
         # prelucrare reluată să nu le dubleze.
@@ -150,17 +168,17 @@ def finish_ocr(version_id: uuid.UUID, pages: list[Page]) -> None:
                 for page_no, page in enumerate(pages, start=1)
             ],
         )
-        # sum adună câte un 1 pentru fiecare pagină cu cel puțin un motiv.
         connection.execute(
             text(
-                "UPDATE document_versions SET status = 'ocr_done', "
+                "UPDATE document_versions SET status = :status, "
                 "pages_count = :count, suspicious_pages = :suspicious "
                 "WHERE id = :id"
             ),
             {
                 "id": version_id,
+                "status": status,
                 "count": len(pages),
-                "suspicious": sum(1 for page in pages if page.reasons),
+                "suspicious": suspicious,
             },
         )
         connection.execute(
@@ -170,6 +188,7 @@ def finish_ocr(version_id: uuid.UUID, pages: list[Page]) -> None:
             ),
             {"version_id": version_id},
         )
+    return status
 
 
 def read_stored_pages(version_id: uuid.UUID) -> tuple[str, list[StoredPage]]:

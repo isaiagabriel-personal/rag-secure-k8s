@@ -148,8 +148,9 @@ def process(content):
         if not extract(version_id):
             return
     # Textul e scos de o încercare anterioară, oprită înaintea indexării, se
-    # trece direct la indexare. Orice altă stare (ready, failed) vine de la un
-    # mesaj repetat: nu e nimic de făcut.
+    # trece direct la indexare. Orice altă stare vine de la un mesaj repetat
+    # (ready, failed) sau așteaptă aprobarea proprietarului (quarantined): nu e
+    # nimic de făcut. După aprobare, api trimite un mesaj nou, cu ocr_done.
     elif status not in ("ocr_done", "indexing"):
         return
     index(version_id)
@@ -158,8 +159,9 @@ def process(content):
 def extract(version_id: uuid.UUID) -> bool:
     """Scoate textul paginilor versiunii date și îl scrie în bază.
 
-    Întoarce True dacă paginile sunt scrise. Întoarce False dacă versiunea a
-    eșuat sau nu mai e nimic de făcut.
+    Întoarce True dacă paginile sunt scrise și versiunea poate fi indexată.
+    Întoarce False dacă versiunea a eșuat, a intrat în carantină sau nu mai e
+    nimic de făcut.
     """
     blob_path = find_blob_path(version_id)
     # Versiunea a fost ștearsă între timp.
@@ -193,9 +195,9 @@ def extract(version_id: uuid.UUID) -> bool:
         return False
     # Scrierea în bază e în afara blocului try: dacă baza nu răspunde,
     # procesul se oprește, iar mesajul e livrat din nou.
-    finish_ocr(version_id, pages)
-    log.info(f"Versiunea {version_id}: {len(pages)} pagini scrise.")
-    return True
+    status = finish_ocr(version_id, pages)
+    log.info(f"Versiunea {version_id}: {len(pages)} pagini scrise, starea {status}.")
+    return status == "ocr_done"
 
 
 def index(version_id: uuid.UUID) -> None:

@@ -237,3 +237,39 @@ def register(body: RegisterRequest, admin: Row = Depends(current_user)):
     if row is None:
         raise HTTPException(status_code=409, detail="Adresa are deja cont.")
     return {"id": str(row.id), "email": email}
+
+
+class ChangePasswordRequest(BaseModel):
+    """Parola de acum și cea nouă, cu aceleași reguli ca la crearea contului."""
+
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+
+
+# Ruta stă sub /api/auth, deci trece prin limita de cereri din Traefik: cine
+# are tokenul de acces nu poate încerca la nesfârșit parola de acum.
+@router.post("/api/auth/password", status_code=204)
+def change_password(
+    body: ChangePasswordRequest, response: Response, user: Row = Depends(current_user)
+):
+    """Schimbă parola contului autentificat.
+
+    Cere parola de acum. După schimbare, toate sesiunile contului (tokenurile
+    de reîmprospătare) sunt anulate, deci și cele de pe alte dispozitive.
+    """
+    with get_engine().begin() as connection:
+        password_hash = connection.execute(
+            text("SELECT password_hash FROM users WHERE id = :id"), {"id": user.id}
+        ).scalar()
+    if not password_matches(body.current_password, password_hash):
+        raise HTTPException(status_code=403, detail="Parola de acum nu e corectă.")
+    new_hash = hash_password(body.new_password)
+    with get_engine().begin() as connection:
+        connection.execute(
+            text("UPDATE users SET password_hash = :hash WHERE id = :id"),
+            {"hash": new_hash, "id": user.id},
+        )
+        connection.execute(
+            text("DELETE FROM refresh_tokens WHERE user_id = :id"), {"id": user.id}
+        )
+    response.delete_cookie(key=REFRESH_COOKIE, path="/api/auth")

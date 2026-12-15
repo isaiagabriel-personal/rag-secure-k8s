@@ -28,6 +28,10 @@ spec:
   # pentru cazul în care baza nu răspundea încă.
   backoffLimit: 1
   template:
+    metadata:
+      # Eticheta după care regulile de rețea recunosc podul (networkpolicy.yaml).
+      labels:
+        app: migrate
     spec:
       # La eșec, podul nu e repornit pe loc; reîncercarea o face Jobul, cu un
       # pod nou, după regula de mai sus.

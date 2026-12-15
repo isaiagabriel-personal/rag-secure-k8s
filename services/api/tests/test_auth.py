@@ -199,3 +199,26 @@ def test_me_cu_tokenul_unui_cont_inexistent_este_refuzat():
     token = create_access_token(str(uuid.uuid4()))
     response = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
+
+
+def test_schimbarea_parolei_cere_parola_veche_si_anuleaza_sesiunile():
+    own_client = new_client()
+    login = register_and_login(own_client, "parola-noua@test.invalid")
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    # Parola veche (cea din register_and_login), una greșită și cea nouă.
+    old, wrong, new = "parola-de-proba-1", "gresita-1234", "parola-noua-12345"
+    response = own_client.post(
+        "/api/auth/password",
+        json={"current_password": wrong, "new_password": new},
+        headers=headers,
+    )
+    assert response.status_code == 403
+    response = own_client.post(
+        "/api/auth/password",
+        json={"current_password": old, "new_password": new},
+        headers=headers,
+    )
+    assert response.status_code == 204
+    assert password_matches(new, find_user("parola-noua@test.invalid").password_hash)
+    # Tokenul de reîmprospătare de dinainte nu mai deschide o sesiune.
+    assert own_client.post("/api/auth/refresh").status_code == 401

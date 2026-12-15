@@ -6,7 +6,9 @@ Verifică două lucruri:
   repornește workerul: 200 înseamnă „bucla lucrează", 503 înseamnă „bucla e
   blocată";
 - că un mesaj luat din coadă e confirmat, fie că pornește o prelucrare, fie
-  că nu poate fi înțeles sau că documentul lui nu poate fi citit.
+  că nu poate fi înțeles sau că documentul lui nu poate fi citit;
+- că un document cu text ascuns se oprește în carantină, neindexat, iar cu
+  carantina oprită (QUARANTINE_ENABLED=false) ajunge în căutare.
 
 Testele pentru /healthz pornesc serverul de infrastructură adevărat și îi trimit cereri HTTP,
 la fel cum face Kubernetes. Bucla de lucru nu e pornită: starea ei (vie sau
@@ -32,7 +34,13 @@ import pytest
 
 from app import main
 from common.memory_queue import MemoryQueue
-from tests.helpers import new_version, publish_version, read_pages_text, read_state
+from tests.helpers import (
+    new_version,
+    publish_version,
+    read_chunks,
+    read_pages_text,
+    read_state,
+)
 
 # Dosarul cu fișierele de probă, aflat lângă acest fișier.
 FILES = Path(__file__).parent / "files"
@@ -169,3 +177,31 @@ def test_o_eroare_in_prelucrare_lasa_mesajul_neconfirmat(monkeypatch):
 
     # Mesajul a rămas livrat, dar neconfirmat: RabbitMQ l-ar livra din nou.
     assert len(queue.unconfirmed) == 1
+
+
+def test_un_document_cu_text_ascuns_asteapta_aprobarea(monkeypatch):
+    version_id = new_version()
+    pdf = (FILES / "hidden_text.pdf").read_bytes()
+    queue = publish_version(monkeypatch, version_id, pdf)
+
+    main.work_once(queue)
+
+    # Textul e scos, dar indexarea nu începe: fără fragmente, documentul nu
+    # apare în căutare.
+    assert read_state(version_id, "ocr").version_status == "quarantined"
+    assert read_state(version_id, "index").job_status == "queued"
+    assert read_chunks(version_id) == []
+    assert queue.unconfirmed == {}
+
+
+def test_cu_carantina_oprita_documentul_cu_text_ascuns_e_indexat(monkeypatch):
+    # monkeypatch.setenv pune variabila de mediu doar pe durata testului.
+    monkeypatch.setenv("QUARANTINE_ENABLED", "false")
+    version_id = new_version()
+    pdf = (FILES / "hidden_text.pdf").read_bytes()
+    queue = publish_version(monkeypatch, version_id, pdf)
+
+    main.work_once(queue)
+
+    assert read_state(version_id, "index").version_status == "ready"
+    assert any(chunk.suspicious for chunk in read_chunks(version_id))

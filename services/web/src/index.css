@@ -1,0 +1,54 @@
+/* Stilul interfeței „Marcaj”: alb, bleumarin și galben de marker. */
+@import 'tailwindcss';
+/* Fonturile vin din pachete npm, nu de la Google: browserul nu cere nimic
+   de pe alte adrese. */
+@import '@fontsource-variable/literata';
+@import '@fontsource-variable/schibsted-grotesk';
+
+/* Culorile, cu numele pe care le folosesc componentele shadcn/ui. */
+:root {
+  --background: #ffffff;
+  --foreground: #1b2a41;
+  --muted: #f1f0ea;
+  --muted-foreground: #4e5869;
+  --border: #e4e2da;
+  --input: #d6d3c9;
+  --primary: #1b2a41;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f0ea;
+  --secondary-foreground: #1b2a41;
+  --accent: #f1f0ea;
+  --accent-foreground: #1b2a41;
+  --marker: #ffe45c;
+  --destructive: #b91c1c;
+  --ring: #1b2a41;
+  --radius: 12px;
+}
+
+/* @theme: Tailwind face clase din aceste valori (bg-primary, text-muted-foreground, font-serif). */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-marker: var(--marker);
+  --color-destructive: var(--destructive);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+  --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --font-serif: 'Literata Variable', Georgia, serif;
+}
+
+body {
+  @apply bg-background text-foreground font-sans;
+}

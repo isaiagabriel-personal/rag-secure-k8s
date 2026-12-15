@@ -40,6 +40,10 @@ resource "azurerm_kubernetes_cluster" "main" {
   network_profile {
     network_plugin      = "azure"
     network_plugin_mode = "overlay"
+    # Cilium pune în aplicare regulile NetworkPolicy din chart (fără el,
+    # AKS le acceptă, dar nu le aplică). Se alege doar la crearea clusterului.
+    network_data_plane = "cilium"
+    network_policy     = "cilium"
   }
 
   # Cine creează node pool-urile. Manual: doar cele descrise în aceste

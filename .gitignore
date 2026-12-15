@@ -235,3 +235,7 @@ tests/eval/docs/
 
 # răspunsurile modelelor la evaluare; pot cita bucăți din documente
 tests/eval/rezultate/
+
+# documentele otrăvite făcute de scripts/attack-docs.py și rezultatele suitei de atacuri
+tests/attacks/docs/
+tests/attacks/rezultate/

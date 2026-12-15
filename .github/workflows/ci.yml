@@ -100,6 +100,26 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro"
           ghcr.io/gitleaks/gitleaks@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9
           git /repo --redact --no-banner
+  # Verificările interfeței web: lint și build (build-ul include verificarea
+  # tipurilor cu tsc). Rulează într-un container Node fixat după digest, ca
+  # să nu fie nevoie de încă o acțiune externă care instalează Node.
+  web:
+    runs-on: ubuntu-24.04
+    container: node:24.24.0-alpine3.25@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
+    defaults:
+      run:
+        working-directory: services/web
+    steps:
+      - name: Descarca repo-ul
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # npm ci: exact versiunile din package-lock.json.
+      - name: Instaleaza pachetele
+        run: npm ci --no-fund --no-audit
+      - name: Oxlint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+
   # Construiește imaginea fiecărui serviciu și o publică în ghcr.io.
   # Fiecare imagine are două variante sub același nume: linux/amd64 (noduri
   # din cloud) și linux/arm64 (calculatoare cu procesor ARM, de exemplu
@@ -107,15 +127,15 @@ jobs:
   # procesorului lui.
   image:
     # Jobul rulează o dată pentru fiecare serviciu din listă, în paralel,
-    # pe runner-e separate. Lista e aceeași ca la jobul test.
+    # pe runner-e separate: serviciile din jobul test, plus web.
     strategy:
       # Dacă imaginea unui serviciu nu trece de scanare, celelalte se
       # publică totuși.
       fail-fast: false
       matrix:
-        service: [api, worker]
-    # Pornește doar dacă ambele joburi de verificare au trecut.
-    needs: [test, gitleaks]
+        service: [api, worker, web]
+    # Pornește doar dacă toate joburile de verificare au trecut.
+    needs: [test, gitleaks, web]
     # Publică doar la push pe main: nu la pull request și nu de pe alt branch,
     # indiferent ce declanșatoare are pipeline-ul.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -126,7 +146,7 @@ jobs:
       contents: read
       packages: write
     env:
-      # Numele imaginii în registry, fără tag: rag-api, rag-worker.
+      # Numele imaginii în registry, fără tag: rag-api, rag-worker, rag-web.
       IMAGE: ghcr.io/${{ github.repository_owner }}/rag-${{ matrix.service }}
     steps:
       - name: Descarca repo-ul

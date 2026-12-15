@@ -25,7 +25,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app import auth, documents, knowledge_bases, search
+from app import auth, conversations, documents, knowledge_bases, search
 from app.tokens import read_access_token
 from common.database import get_engine
 
@@ -45,6 +45,8 @@ app.include_router(knowledge_bases.router)
 app.include_router(documents.router)
 # Căutarea.
 app.include_router(search.router)
+# Întrebările către asistent și conversațiile.
+app.include_router(conversations.router)
 
 # Mărimea maximă a corpului unei cereri, în octeți.
 MAX_BODY_BYTES = 256 * 1024

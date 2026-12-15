@@ -34,6 +34,6 @@ UC5 ..> UC4g : <<include>>\n[aprobat]
 note bottom of UC4f
   Condiția de extindere: detectorul a marcat
   cel puțin o pagină ca suspectă și
-  QUARANTINE_MODE = block.
+  QUARANTINE_ENABLED = true.
 end note
 @enduml

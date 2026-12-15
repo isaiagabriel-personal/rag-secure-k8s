@@ -19,10 +19,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, Row, text
 
+from app.access import user_transaction
 from app.auth import current_user
 from app.knowledge_bases import check_role
 from app.stop_words import STOP_WORDS, without_accents
-from common.database import get_engine
 from common.embed import embed
 from common.normalize import normalize
 
@@ -148,7 +148,7 @@ class SearchRequest(BaseModel):
 @router.post("/api/search")
 def search_route(body: SearchRequest, user: Row = Depends(current_user)):
     """Caută în bazele date; au voie membrii lor, cu orice rol, și administratorii."""
-    with get_engine().begin() as connection:
+    with user_transaction(user) as connection:
         for kb_id in body.kb_ids:
             # Toate rolurile sunt admise, deci check_role refuză doar, cu 404,
             # o bază care nu există sau la care contul nu e membru.
@@ -159,3 +159,40 @@ def search_route(body: SearchRequest, user: Row = Depends(current_user)):
         except OSError as error:
             raise HTTPException(503, "Căutarea nu e disponibilă acum.") from error
     return {"results": results}
+
+
+@router.get("/api/chunks/{chunk_id}")
+def read_chunk(chunk_id: uuid.UUID, user: Row = Depends(current_user)):
+    """Textul unui fragment, pentru panoul de surse din interfață.
+
+    Accesul se verifică la fiecare cerere: cine a fost scos din bază nu mai
+    citește fragmentele ei, nici din conversațiile vechi. Ca la căutare, se
+    văd doar fragmentele versiunilor gata de căutare, nu și cele din carantină.
+    """
+    with user_transaction(user) as connection:
+        chunk = connection.execute(
+            text(
+                "SELECT chunks.id, chunks.kb_id, chunks.page_no, chunks.title, "
+                "chunks.text, documents.title AS document_title "
+                "FROM chunks "
+                "JOIN document_versions ON document_versions.id = chunks.version_id "
+                "JOIN documents ON documents.id = document_versions.document_id "
+                "WHERE chunks.id = :id AND document_versions.status = 'ready'"
+            ),
+            {"id": chunk_id},
+        ).fetchone()
+        try:
+            if chunk is None:
+                raise HTTPException(404)
+            check_role(connection, chunk.kb_id, user, {"owner", "editor", "reader"}, "")
+        except HTTPException as error:
+            # Același răspuns pentru un fragment inexistent și pentru unul
+            # dintr-o bază străină, ca să nu se afle că fragmentul există.
+            raise HTTPException(404, "Fragmentul nu există.") from error
+    return {
+        "chunk_id": str(chunk.id),
+        "document_title": chunk.document_title,
+        "page_no": chunk.page_no,
+        "title": chunk.title,
+        "text": chunk.text,
+    }

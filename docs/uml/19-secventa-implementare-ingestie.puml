@@ -42,7 +42,7 @@ else
     O -> H : analyze(pagina) pentru fiecare pagină
     H --> O : motive (white_text, tiny_font, offpage, zero_width, metadata)
     O -> DB : INSERT pages (text, suspicious, reasons)
-    alt pagini suspecte și QUARANTINE_MODE=block
+    alt pagini suspecte și QUARANTINE_ENABLED
       O -> DB : UPDATE status=quarantined
     else
       O -> DB : UPDATE status=ocr_done

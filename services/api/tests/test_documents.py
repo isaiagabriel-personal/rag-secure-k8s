@@ -23,6 +23,7 @@ from tests.helpers import (
     new_account,
     new_client,
     new_knowledge_base,
+    quarantine,
     set_storage_limit,
 )
 
@@ -261,3 +262,126 @@ def test_un_cititor_nu_poate_relua_prelucrarea(monkeypatch):
     fail_indexing(version_id)
     assert retry(reader, version_id).status_code == 403
     assert find_versions(kb_id)[0].status == "failed"
+
+
+def test_lista_documentelor_arata_ultima_versiune_tuturor_membrilor(monkeypatch):
+    use_memory_services(monkeypatch)
+    owner = new_account("lista-doc-1@test.invalid")
+    reader = new_account("lista-doc-2@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente lista")
+    add_member(client, owner, kb_id, reader, "reader")
+    first = upload(owner, kb_id, b"%PDF-1.7 primul").json()
+    second = upload(owner, kb_id, b"%PDF-1.7 al doilea").json()
+    response = client.get(
+        f"/api/knowledge-bases/{kb_id}/documents", headers=reader["headers"]
+    )
+    assert response.status_code == 200
+    documents = response.json()["documents"]
+    # Cel mai nou document e primul.
+    assert [d["id"] for d in documents] == [
+        second["document_id"],
+        first["document_id"],
+    ]
+    assert documents[0]["version"]["id"] == second["version_id"]
+    assert documents[0]["version"]["status"] == "uploaded"
+
+
+def test_un_strain_nu_vede_lista_documentelor(monkeypatch):
+    use_memory_services(monkeypatch)
+    owner = new_account("lista-doc-3@test.invalid")
+    stranger = new_account("lista-doc-4@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente lista 2")
+    upload(owner, kb_id, b"%PDF-1.7 ascuns")
+    response = client.get(
+        f"/api/knowledge-bases/{kb_id}/documents", headers=stranger["headers"]
+    )
+    assert response.status_code == 404
+
+
+def test_spatiul_folosit_numara_fisierele_contului(monkeypatch):
+    use_memory_services(monkeypatch)
+    owner = new_account("spatiu-1@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente spatiu")
+    content = b"%PDF-1.7 zece octeti"
+    upload(owner, kb_id, content)
+    response = client.get("/api/storage", headers=owner["headers"])
+    assert response.status_code == 200
+    assert response.json()["used_bytes"] == len(content)
+
+
+def test_un_cititor_descarca_fisierul_original(monkeypatch):
+    use_memory_services(monkeypatch)
+    owner = new_account("descarca-1@test.invalid")
+    reader = new_account("descarca-2@test.invalid")
+    stranger = new_account("descarca-3@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente descarcare")
+    add_member(client, owner, kb_id, reader, "reader")
+    content = b"%PDF-1.7 originalul"
+    document_id = upload(owner, kb_id, content).json()["document_id"]
+    response = client.get(
+        f"/api/documents/{document_id}/file", headers=reader["headers"]
+    )
+    assert response.status_code == 200
+    assert response.content == content
+    assert response.headers["content-disposition"].startswith("attachment;")
+    response = client.get(
+        f"/api/documents/{document_id}/file", headers=stranger["headers"]
+    )
+    assert response.status_code == 404
+
+
+def test_proprietarul_sterge_documentul_si_fisierul(monkeypatch):
+    store, _ = use_memory_services(monkeypatch)
+    owner = new_account("sterge-1@test.invalid")
+    editor = new_account("sterge-2@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Documente stergere")
+    add_member(client, owner, kb_id, editor, "editor")
+    document_id = upload(owner, kb_id, b"%PDF-1.7 de sters").json()["document_id"]
+    response = client.delete(f"/api/documents/{document_id}", headers=editor["headers"])
+    assert response.status_code == 403
+    response = client.delete(f"/api/documents/{document_id}", headers=owner["headers"])
+    assert response.status_code == 204
+    assert count_documents(kb_id) == 0
+    assert store.files == {}
+
+
+def test_proprietarul_aproba_un_document_din_carantina(monkeypatch):
+    _store, queue = use_memory_services(monkeypatch)
+    owner = new_account("carantina-1@test.invalid")
+    editor = new_account("carantina-2@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Carantina 1")
+    add_member(client, owner, kb_id, editor, "editor")
+    uploaded = upload(owner, kb_id, b"%PDF-1.7 carantina unu").json()
+    document_id, version_id = uploaded["document_id"], uploaded["version_id"]
+    queue.receive("ingest")
+    quarantine(version_id)
+    # Proprietarul vede în listă pagina suspectă și motivul.
+    listed = client.get(
+        f"/api/knowledge-bases/{kb_id}/documents", headers=owner["headers"]
+    ).json()["documents"][0]["version"]
+    assert listed["status"] == "quarantined"
+    assert listed["flagged_pages"] == [{"page_no": 1, "reasons": ["white_text"]}]
+    approve = f"/api/documents/{document_id}/approve"
+    assert client.post(approve, headers=editor["headers"]).status_code == 403
+    response = client.post(approve, headers=owner["headers"])
+    assert response.status_code == 200
+    # Workerul primește versiunea gata de indexare.
+    assert find_versions(kb_id)[0].status == "ocr_done"
+    assert queue.receive("ingest").content == {"version_id": version_id}
+    # A doua aprobare nu mai găsește documentul în carantină.
+    assert client.post(approve, headers=owner["headers"]).status_code == 409
+
+
+def test_proprietarul_respinge_un_document_din_carantina(monkeypatch):
+    store, _ = use_memory_services(monkeypatch)
+    owner = new_account("carantina-3@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Carantina 2")
+    uploaded = upload(owner, kb_id, b"%PDF-1.7 carantina doi").json()
+    reject = f"/api/documents/{uploaded['document_id']}/reject"
+    # Un document care nu e în carantină nu poate fi respins.
+    assert client.post(reject, headers=owner["headers"]).status_code == 409
+    quarantine(uploaded["version_id"])
+    response = client.post(reject, headers=owner["headers"])
+    assert response.status_code == 204
+    assert count_documents(kb_id) == 0
+    assert store.files == {}

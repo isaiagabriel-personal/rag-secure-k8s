@@ -1,0 +1,13 @@
+// Fișierul de pornire pentru TypeScript: trimite la cele două configurații,
+// una pentru codul interfeței (src) și una pentru vite.config.ts.
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ],
+  // Prescurtarea @/ înseamnă folderul src. O citește și uneltele shadcn.
+  "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] }
+  }
+}

@@ -19,6 +19,9 @@ from tests.helpers import fake_embed, new_version, read_chunks, read_state
 
 
 def test_o_versiune_cu_textul_scos_e_doar_indexata(monkeypatch):
+    # Prima pagină e suspectă. Cu carantina oprită, versiunea trece la
+    # indexare, ca testul să poată verifica semnul pus pe fragmente.
+    monkeypatch.setenv("QUARANTINE_ENABLED", "false")
     version_id = new_version()
     # Paginile, scrise de etapa ocr. Page primește textul, motivele de
     # suspiciune și titlurile paginii. A doua pagină are două secțiuni.

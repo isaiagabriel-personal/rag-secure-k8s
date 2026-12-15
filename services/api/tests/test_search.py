@@ -8,6 +8,8 @@ Au nevoie de o bază de date PostgreSQL cu migrările aplicate. Se rulează cu:
 scripts/test-api.sh   (din rădăcina repo-ului)
 """
 
+import uuid
+
 from app import search
 from tests.helpers import (
     add_chunk,
@@ -141,3 +143,39 @@ def test_ajunge_ca_fragmentul_sa_contina_doar_unele_cuvinte(monkeypatch):
     )
 
     assert [result["chunk_id"] for result in response.json()["results"]] == [found]
+
+
+def test_membrul_citeste_fragmentul_iar_strainul_primeste_404():
+    owner = new_account("fragment-proprietar@test.invalid")
+    stranger = new_account("fragment-strain@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Fragment: privat")
+    chunk_id = add_chunk(
+        kb_id, owner["id"], "Textul fragmentului.", unit_vector(0), unit_vector(0)
+    )
+
+    response = client.get(f"/api/chunks/{chunk_id}", headers=owner["headers"])
+    assert response.status_code == 200
+    assert response.json()["text"] == "Textul fragmentului."
+    assert response.json()["document_title"] == "Ghid de test"
+
+    stranger_response = client.get(
+        f"/api/chunks/{chunk_id}", headers=stranger["headers"]
+    )
+    missing = client.get(f"/api/chunks/{uuid.uuid4()}", headers=stranger["headers"])
+    assert stranger_response.status_code == missing.status_code == 404
+    assert stranger_response.json() == missing.json()
+
+
+def test_fragmentul_unei_versiuni_neindexate_nu_se_citeste():
+    owner = new_account("fragment-carantina@test.invalid")
+    kb_id = new_knowledge_base(client, owner, "Fragment: carantină")
+    chunk_id = add_chunk(
+        kb_id,
+        owner["id"],
+        "Text suspect.",
+        unit_vector(0),
+        unit_vector(0),
+        status="quarantined",
+    )
+    response = client.get(f"/api/chunks/{chunk_id}", headers=owner["headers"])
+    assert response.status_code == 404

@@ -68,4 +68,7 @@ DB_USER=postgres DB_PASSWORD="$ADMIN_PASSWORD" APP_USER_PASSWORD="$APP_USER_PASS
 
 # --- 3. Testele, cu utilizatorul aplicației ---
 # "$@": argumentele date scriptului, trimise mai departe la pytest.
-DB_USER=app_user DB_PASSWORD="$APP_USER_PASSWORD" uv run pytest "$@"
+# TEST_ADMIN_PASSWORD e citită doar de ajutoarele testelor (tests/helpers.py),
+# care pregătesc și verifică rândurile ca administrator, fără Row-Level Security.
+DB_USER=app_user DB_PASSWORD="$APP_USER_PASSWORD" \
+  TEST_ADMIN_PASSWORD="$ADMIN_PASSWORD" uv run pytest "$@"

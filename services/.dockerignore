@@ -12,3 +12,7 @@
 **/__pycache__
 # Testele rulează pe calculator și în pipeline, nu în imagine.
 **/tests
+# Pachetele npm descărcate pe calculator și rezultatul build-ului local;
+# imaginea web le face pe ale ei.
+**/node_modules
+**/dist
