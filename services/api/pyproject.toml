@@ -50,7 +50,7 @@ dev = [
     # Rulează testele.
     "pytest>=9.2.0",
     # Linter și formatter.
-    "ruff>=0.17.6",
+    "ruff>=0.17.7",
 ]
 
 # Setări pentru pytest: adaugă în calea de import services/api, ca testele
