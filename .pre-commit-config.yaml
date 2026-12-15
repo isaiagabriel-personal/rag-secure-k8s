@@ -14,7 +14,7 @@ repos:
   # Ruff pentru codul Python. Versiunea e aceeași ca în services/api/pyproject.toml,
   # ca verificarea de la commit să dea același rezultat ca cea din pipeline.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.7
     hooks:
       # Lint: erori și cod suspect.
       - id: ruff-check
