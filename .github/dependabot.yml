@@ -63,6 +63,23 @@ updates:
     schedule:
       interval: weekly
 
+  # Interfața web: imaginile din Dockerfile (node pentru build, nginx pentru
+  # servire) și bibliotecile JavaScript din package.json și package-lock.json.
+  - package-ecosystem: docker
+    directory: /services/web
+    schedule:
+      interval: weekly
+    # Versiunea majoră de Node se schimbă de mână, după calendarul ei de suport.
+    ignore:
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: npm
+    directory: /services/web
+    schedule:
+      interval: weekly
+
   # Verificările rulate la commit (.pre-commit-config.yaml, câmpul „rev").
   - package-ecosystem: pre-commit
     # Folderul în care se află .pre-commit-config.yaml: rădăcina repo-ului.
