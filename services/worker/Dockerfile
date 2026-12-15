@@ -10,7 +10,7 @@
 # Imagine de bază: Debian minimal cu Python. Digest-ul (sha256) fixează
 # conținutul exact: tag-ul poate fi mutat de autori pe altă imagine, digest-ul nu.
 # Când sunt date amândouă, Docker folosește digest-ul; tag-ul e doar informativ.
-FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS builder
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS builder
 # Ia programul uv din imaginea lui oficială, în loc să-l instaleze cu pip.
 # Versiune și digest fixe, ca același nume să însemne mereu același program.
 COPY --from=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f /uv /usr/local/bin/uv
@@ -25,7 +25,7 @@ RUN uv sync --frozen --no-dev
 
 # --- Etapa 2: imaginea finală. Python, biblioteci, cod și programele de OCR. ---
 # Aceeași imagine de bază ca în etapa 1; digest-ul trebuie să fie identic.
-FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 # Programele de sistem pentru paginile scanate, chemate de worker ca procese
 # separate:
 #   poppler-utils      conține pdftoppm, care desenează o pagină de PDF ca imagine
