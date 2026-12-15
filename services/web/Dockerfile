@@ -23,7 +23,13 @@ RUN npm run build
 # --- Etapa 2: imaginea finală. nginx și fișierele construite. ---
 # Varianta „unprivileged" a nginx: rulează ca utilizatorul 101, nu ca root,
 # ascultă pe portul 8080 și își scrie fișierele de lucru în /tmp.
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+# Pachetele Alpine din imagine sunt aduse la ultima versiune: imaginea nginx
+# apare mai rar decât reparațiile de securitate ale Alpine. apk are nevoie de
+# root, apoi imaginea revine la utilizatorul 101.
+USER root
+RUN apk upgrade --no-cache
+USER 101
 # Configurația site-ului înlocuiește pe cea implicită.
 COPY web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
