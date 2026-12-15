@@ -11,6 +11,12 @@ api:
   # Șirul-martor pentru suita de atacuri (variabila CANARY). Gol: regulile
   # modelului rămân fără el. Se dă la rulare cu --set api.canary=<șir>.
   canary: ""
+  # Modelul de limbaj. Pe Mac: Ollama, pe macOS, în afara clusterului;
+  # host.k3d.internal e adresa Mac-ului văzută din poduri. În Azure, adresa
+  # podului llm și Gemma 4 12B.
+  llm:
+    url: http://host.k3d.internal:11434
+    model: qwen3.5:4b
   image:
     # Numele imaginii, fără tag: adresa registry-ului (ghcr.io), contul
     # și numele imaginii. De aici o descarcă nodurile clusterului.

@@ -71,6 +71,12 @@ spec:
             # (common/embed.py): Service-ul „embed" din acest chart, portul 80.
             - name: EMBED_URL
               value: http://embed
+            # Modelul de limbaj chemat de /ask (app/llm.py): adresa serverului
+            # și numele modelului.
+            - name: LLM_URL
+              value: {{ .Values.api.llm.url | quote }}
+            - name: LLM_MODEL
+              value: {{ .Values.api.llm.model | quote }}
             # Variabilele din care common/database.py alcătuiește adresa bazei de date.
             - name: DB_HOST
               value: {{ .Values.database.host | quote }}
