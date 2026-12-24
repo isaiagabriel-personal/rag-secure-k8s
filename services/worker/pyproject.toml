@@ -7,7 +7,7 @@ dependencies = [
     # din Azure Blob Storage.
     "azure-storage-blob>=12.31.1",
     # Clientul RabbitMQ: scoate mesaje din coadă și confirmă prelucrarea lor.
-    "pika>=1.5.1",
+    "pika>=1.5.2",
     # Publică metricile workerului pe /metrics pentru Prometheus.
     "prometheus-client>=0.26.0",
     # Driverul PostgreSQL: deschide conexiunea și vorbește protocolul bazei.
