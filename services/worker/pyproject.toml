@@ -15,7 +15,7 @@ dependencies = [
     # sistem a PostgreSQL (libpq), ca imaginea să nu aibă nevoie de ea separat.
     "psycopg[binary]>=3.3.9",
     # Cititorul de PDF: scoate textul scris în paginile unui document.
-    "pypdf>=7.3.1",
+    "pypdf>=7.4.2",
     # Stratul de lucru cu baza de date: ține conexiunile și tranzacțiile.
     "sqlalchemy>=2.1.10",
 ]
