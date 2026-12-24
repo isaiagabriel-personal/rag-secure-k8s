@@ -9,7 +9,7 @@ dependencies = [
     # Clientul RabbitMQ: scoate mesaje din coadă și confirmă prelucrarea lor.
     "pika>=1.5.1",
     # Publică metricile workerului pe /metrics pentru Prometheus.
-    "prometheus-client>=0.26.0",
+    "prometheus-client>=0.27.0",
     # Driverul PostgreSQL: deschide conexiunea și vorbește protocolul bazei.
     # Extra [binary] aduce driverul gata compilat, împreună cu biblioteca de
     # sistem a PostgreSQL (libpq), ca imaginea să nu aibă nevoie de ea separat.
